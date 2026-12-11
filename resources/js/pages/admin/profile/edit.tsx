@@ -89,6 +89,7 @@ type ProfileData = {
     glass_border_opacity: number;
     glass_saturation: number;
     image_url: string | null;
+    favicon_url: string | null;
 };
 
 export default function EditProfile({
@@ -170,6 +171,8 @@ export default function EditProfile({
         glass_border_opacity: profile?.glass_border_opacity ?? 0.22,
         glass_saturation: profile?.glass_saturation ?? 1.35,
         image: null as File | null,
+        favicon: null as File | null,
+        remove_favicon: false,
     });
     const [isPreparingImage, setIsPreparingImage] = useState(false);
     const [imageError, setImageError] = useState<string | null>(null);
@@ -178,13 +181,24 @@ export default function EditProfile({
         null,
     );
     const selectedImageUrlRef = useRef<string | null>(null);
+    const [faviconError, setFaviconError] = useState<string | null>(null);
+    const [selectedFaviconUrl, setSelectedFaviconUrl] = useState<string | null>(
+        null,
+    );
+    const selectedFaviconUrlRef = useRef<string | null>(null);
+    const faviconInputRef = useRef<HTMLInputElement | null>(null);
 
     useEffect(() => {
         const imageUrlRef = selectedImageUrlRef;
+        const faviconUrlRef = selectedFaviconUrlRef;
 
         return () => {
             if (imageUrlRef.current) {
                 URL.revokeObjectURL(imageUrlRef.current);
+            }
+
+            if (faviconUrlRef.current) {
+                URL.revokeObjectURL(faviconUrlRef.current);
             }
         };
     }, []);
@@ -259,8 +273,68 @@ export default function EditProfile({
         setSelectedImageUrl(null);
     };
 
+    const clearSelectedFavicon = () => {
+        if (selectedFaviconUrlRef.current) {
+            URL.revokeObjectURL(selectedFaviconUrlRef.current);
+            selectedFaviconUrlRef.current = null;
+        }
+
+        setSelectedFaviconUrl(null);
+    };
+
+    const selectFavicon = (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0] ?? null;
+
+        form.clearErrors('favicon');
+        setFaviconError(null);
+        clearSelectedFavicon();
+
+        if (!file) {
+            form.setData('favicon', null);
+
+            return;
+        }
+
+        if (file.size > 512 * 1024) {
+            form.setData('favicon', null);
+            setFaviconError(
+                `The site icon must be smaller than 512 KB (this file is ${formatFileSize(file.size)}).`,
+            );
+            event.target.value = '';
+
+            return;
+        }
+
+        const objectUrl = URL.createObjectURL(file);
+        selectedFaviconUrlRef.current = objectUrl;
+        setSelectedFaviconUrl(objectUrl);
+        form.setData((data) => ({
+            ...data,
+            favicon: file,
+            remove_favicon: false,
+        }));
+    };
+
+    const removeFavicon = () => {
+        clearSelectedFavicon();
+        setFaviconError(null);
+
+        if (faviconInputRef.current) {
+            faviconInputRef.current.value = '';
+        }
+
+        form.setData((data) => ({
+            ...data,
+            favicon: null,
+            remove_favicon: Boolean(profile?.favicon_url),
+        }));
+    };
+
     const isSaving = form.processing || isPreparingImage;
     const previewUrl = selectedImageUrl ?? profile?.image_url;
+    const faviconPreviewUrl =
+        selectedFaviconUrl ??
+        (form.data.remove_favicon ? null : profile?.favicon_url);
 
     return (
         <>
@@ -844,6 +918,47 @@ export default function EditProfile({
                             onChange={selectImage}
                         />
                     </Field>
+                    <Field
+                        label="Site icon (favicon)"
+                        error={faviconError ?? form.errors.favicon}
+                        hint="Shown in browser tabs and bookmarks, separate from your portrait. Square PNG or ICO works best (at least 192 × 192), under 512 KB."
+                    >
+                        <TextInput
+                            ref={faviconInputRef}
+                            type="file"
+                            accept="image/png,image/x-icon,image/vnd.microsoft.icon,image/webp,image/jpeg,.ico"
+                            onChange={selectFavicon}
+                        />
+                    </Field>
+                    <div className="flex items-center gap-3 self-end">
+                        {faviconPreviewUrl ? (
+                            <>
+                                <img
+                                    src={faviconPreviewUrl}
+                                    alt={
+                                        selectedFaviconUrl
+                                            ? 'Selected site icon preview'
+                                            : 'Current site icon'
+                                    }
+                                    className="h-10 w-10 rounded-lg border object-contain"
+                                />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={removeFavicon}
+                                >
+                                    Remove icon
+                                </Button>
+                            </>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                {form.data.remove_favicon
+                                    ? 'The site icon will be removed when you save. Visitors will see your initials.'
+                                    : 'No site icon yet. Visitors see your initials until you upload one.'}
+                            </p>
+                        )}
+                    </div>
                     <Toggle
                         label="Available for work"
                         checked={form.data.is_available}

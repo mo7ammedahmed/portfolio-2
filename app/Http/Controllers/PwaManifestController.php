@@ -29,15 +29,20 @@ class PwaManifestController extends Controller
             ['src' => '/android-chrome-512x512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
         ];
 
-        // Optionally add the profile image as an extra icon (not a replacement)
-        if ($profile?->image) {
+        // Optionally add the uploaded site icon as an extra icon (not a replacement)
+        if ($profile?->favicon) {
             $disk = Storage::disk(config('filesystems.default'));
-            $iconUrl = url($disk->url($profile->image));
+            $type = match (strtolower(pathinfo($profile->favicon, PATHINFO_EXTENSION))) {
+                'ico' => 'image/x-icon',
+                'webp' => 'image/webp',
+                'jpg', 'jpeg' => 'image/jpeg',
+                default => 'image/png',
+            };
 
             $icons[] = [
-                'src' => $iconUrl,
-                'sizes' => '512x512',
-                'type' => 'image/png',
+                'src' => url($disk->url($profile->favicon)),
+                'sizes' => 'any',
+                'type' => $type,
                 'purpose' => 'any',
             ];
         }
