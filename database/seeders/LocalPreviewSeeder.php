@@ -32,7 +32,7 @@ class LocalPreviewSeeder extends Seeder
             'email' => 'mohammed.abozamel112@gmail.com',
             'github' => 'https://github.com/mo7ammedahmed',
             'linkedin' => 'https://www.linkedin.com/in/mohammed-ahmed-181124264',
-            'website' => 'https://mohammedahmed.laravel.cloud/',
+            'website' => 'https://mo7ammedahmed.com/',
             'is_available' => true, 'is_visible' => true,
             'theme_dark_accent' => '#006c55', 'theme_light_accent' => '#006c55',
         ]);
