@@ -1,5 +1,10 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+@php
+    // Only the public portfolio pages follow the visitor's language; the dashboard and auth screens are always LTR English.
+    $isPublicPage = in_array($page['component'] ?? '', ['welcome'], true) || str_starts_with($page['component'] ?? '', 'work/');
+    $documentLocale = $isPublicPage ? app()->getLocale() : 'en';
+@endphp
+<html lang="{{ str_replace('_', '-', $documentLocale) }}" dir="{{ $documentLocale === 'ar' ? 'rtl' : 'ltr' }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
 
 @php
     $trackingIntegrations = collect(data_get($page, 'props.trackingIntegrations', []))
