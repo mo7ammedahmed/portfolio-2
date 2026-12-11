@@ -456,3 +456,94 @@ test('failed profile saves remove new uploads and preserve the existing portrait
     expect($profile->fresh()->image)->toBe('portfolio/profile/original.jpg')
         ->and(Storage::disk('public')->allFiles())->toBe(['portfolio/profile/original.jpg']);
 });
+
+test('the site icon is uploaded separately from the portrait and used as the favicon', function () {
+    config()->set('filesystems.default', 'public');
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $portraitPath = 'portfolio/profile/portrait.jpg';
+    $oldFaviconPath = 'portfolio/favicon/old-icon.png';
+    Storage::disk('public')->put($portraitPath, 'portrait');
+    Storage::disk('public')->put($oldFaviconPath, 'old icon');
+    Profile::factory()->for($user)->create([
+        'image' => $portraitPath,
+        'favicon' => $oldFaviconPath,
+        'is_visible' => true,
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('portfolio.profile.update'), [
+            ...portfolioProfilePayload(),
+            '_method' => 'put',
+            'favicon' => UploadedFile::fake()->image('icon.png', 192, 192)->size(20),
+        ])
+        ->assertRedirect(route('portfolio.profile.edit'))
+        ->assertSessionHasNoErrors();
+
+    $profile = $user->fresh()->profile;
+
+    expect($profile->image)->toBe($portraitPath)
+        ->and($profile->favicon)->not->toBeNull()
+        ->and($profile->favicon)->not->toBe($oldFaviconPath);
+    Storage::disk('public')->assertExists([$portraitPath, $profile->favicon]);
+    Storage::disk('public')->assertMissing($oldFaviconPath);
+
+    $this->get('/')
+        ->assertSee('<link rel="icon" href="'.Storage::disk('public')->url($profile->favicon).'">', false)
+        ->assertDontSee('<link rel="icon" href="'.Storage::disk('public')->url($portraitPath).'">', false);
+});
+
+test('without a site icon the favicon falls back to initials instead of the portrait', function () {
+    config()->set('filesystems.default', 'public');
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $portraitPath = 'portfolio/profile/portrait.jpg';
+    Storage::disk('public')->put($portraitPath, 'portrait');
+    Profile::factory()->for($user)->create(['image' => $portraitPath, 'favicon' => null, 'is_visible' => true]);
+
+    $this->get('/')
+        ->assertSee('<link rel="icon" href="data:image/svg+xml;base64,', false)
+        ->assertDontSee('<link rel="icon" href="'.Storage::disk('public')->url($portraitPath).'">', false);
+});
+
+test('an owner can remove the site icon without touching the portrait', function () {
+    config()->set('filesystems.default', 'public');
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $portraitPath = 'portfolio/profile/portrait.jpg';
+    $faviconPath = 'portfolio/favicon/icon.png';
+    Storage::disk('public')->put($portraitPath, 'portrait');
+    Storage::disk('public')->put($faviconPath, 'icon');
+    Profile::factory()->for($user)->create(['image' => $portraitPath, 'favicon' => $faviconPath]);
+
+    $this->actingAs($user)
+        ->post(route('portfolio.profile.update'), [
+            ...portfolioProfilePayload(),
+            '_method' => 'put',
+            'remove_favicon' => '1',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($user->fresh()->profile->favicon)->toBeNull()
+        ->and($user->fresh()->profile->image)->toBe($portraitPath);
+    Storage::disk('public')->assertMissing($faviconPath);
+    Storage::disk('public')->assertExists($portraitPath);
+});
+
+test('site icons larger than 512 KB are rejected', function () {
+    config()->set('filesystems.default', 'public');
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('portfolio.profile.update'), [
+            ...portfolioProfilePayload(),
+            '_method' => 'put',
+            'favicon' => UploadedFile::fake()->image('huge-icon.png', 512, 512)->size(600),
+        ])
+        ->assertSessionHasErrors('favicon');
+});

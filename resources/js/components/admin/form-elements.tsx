@@ -1,9 +1,5 @@
 import { cloneElement, isValidElement, useId } from 'react';
-import type {
-    InputHTMLAttributes,
-    ReactNode,
-    TextareaHTMLAttributes,
-} from 'react';
+import type { ComponentProps, ReactNode, TextareaHTMLAttributes } from 'react';
 import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,9 +33,7 @@ export function Field({
     );
 }
 
-export function TextInput(
-    props: InputHTMLAttributes<HTMLInputElement> & { error?: string },
-) {
+export function TextInput(props: ComponentProps<'input'> & { error?: string }) {
     const { error, className, ...rest } = props;
 
     return (

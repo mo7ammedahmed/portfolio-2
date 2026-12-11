@@ -65,8 +65,8 @@
         $brandInitials = collect(preg_split('/\s+/', trim($portfolioProfile?->name_en ?? config('app.name'))))
             ->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
         $fallbackIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#17392f"/><text x="32" y="41" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#d9edbd">'.e($brandInitials).'</text></svg>';
-        $faviconUrl = $portfolioProfile?->image
-            ? \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'))->url($portfolioProfile->image)
+        $faviconUrl = $portfolioProfile?->favicon
+            ? \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'))->url($portfolioProfile->favicon)
             : 'data:image/svg+xml;base64,'.base64_encode($fallbackIcon);
     @endphp
     <link rel="icon" href="{{ $faviconUrl }}">

@@ -88,6 +88,9 @@ class ProfileController extends Controller
                 'image_url' => $profile->image
                     ? Storage::disk(config('filesystems.default'))->url($profile->image)
                     : null,
+                'favicon_url' => $profile->favicon
+                    ? Storage::disk(config('filesystems.default'))->url($profile->favicon)
+                    : null,
             ] : null,
         ]);
     }
@@ -97,12 +100,14 @@ class ProfileController extends Controller
         $portfolioAccount = $request->user()->portfolioAccount();
         $profile = $portfolioAccount->profile()->first();
         $newImagePath = null;
+        $newFaviconPath = null;
+        $disk = Storage::disk(config('filesystems.default'));
 
         $profile
             ? Gate::authorize('update', $profile)
             : Gate::authorize('create', Profile::class);
 
-        $data = $request->safe()->except('image');
+        $data = $request->safe()->except(['image', 'favicon', 'remove_favicon']);
 
         if ($request->hasFile('image')) {
             $newImagePath = $request->file('image')->store('portfolio/profile', config('filesystems.default'));
@@ -116,18 +121,38 @@ class ProfileController extends Controller
             $data['image'] = $newImagePath;
         }
 
+        if ($request->hasFile('favicon')) {
+            $newFaviconPath = $request->file('favicon')->store('portfolio/favicon', config('filesystems.default'));
+
+            if (! is_string($newFaviconPath)) {
+                if ($newImagePath) {
+                    $disk->delete($newImagePath);
+                }
+
+                return back()->withErrors([
+                    'favicon' => 'The site icon could not be saved. Please try again.',
+                ]);
+            }
+
+            $data['favicon'] = $newFaviconPath;
+        } elseif ($request->boolean('remove_favicon')) {
+            $data['favicon'] = null;
+        }
+
         try {
             $portfolioAccount->profile()->updateOrCreate([], $data);
         } catch (Throwable $exception) {
-            if ($newImagePath) {
-                Storage::disk(config('filesystems.default'))->delete($newImagePath);
-            }
+            $disk->delete(array_filter([$newImagePath, $newFaviconPath]));
 
             throw $exception;
         }
 
         if ($newImagePath && $profile?->image && $profile->image !== $newImagePath) {
-            Storage::disk(config('filesystems.default'))->delete($profile->image);
+            $disk->delete($profile->image);
+        }
+
+        if (array_key_exists('favicon', $data) && $profile?->favicon && $profile->favicon !== $data['favicon']) {
+            $disk->delete($profile->favicon);
         }
 
         return to_route('portfolio.profile.edit')

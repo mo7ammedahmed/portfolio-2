@@ -33,6 +33,8 @@ class StoreProfileRequest extends FormRequest
             'location_ar' => ['nullable', 'string', 'max:160'],
             'location_en' => ['nullable', 'string', 'max:160'],
             'image' => ['nullable', File::image()->max('2mb')],
+            'favicon' => ['nullable', File::types(['png', 'ico', 'webp', 'jpg', 'jpeg'])->max('512kb')],
+            'remove_favicon' => ['sometimes', 'boolean'],
             'linkedin' => ['nullable', 'url:http,https', 'max:500'],
             'github' => ['nullable', 'url:http,https', 'max:500'],
             'whatsapp' => ['nullable', 'string', 'max:40'],
@@ -97,6 +99,9 @@ class StoreProfileRequest extends FormRequest
             'image.uploaded' => 'The portrait could not be uploaded. Choose a JPG, PNG, or WebP image under 2 MB.',
             'image.max' => 'The portrait must be smaller than 2 MB.',
             'image.image' => 'The portrait must be a valid JPG, PNG, or WebP image.',
+            'favicon.uploaded' => 'The site icon could not be uploaded. Choose a PNG, ICO, WebP, or JPG file under 512 KB.',
+            'favicon.max' => 'The site icon must be smaller than 512 KB.',
+            'favicon.mimes' => 'The site icon must be a PNG, ICO, WebP, or JPG file.',
         ];
     }
 }

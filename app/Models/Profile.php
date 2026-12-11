@@ -17,6 +17,7 @@ use Override;
  * @property int $id
  * @property int $user_id
  * @property string|null $image
+ * @property string|null $favicon
  * @property string|array<string, mixed> $theme_dark_accent
  * @property string|array<string, mixed> $theme_light_accent
  * @property string|array<string, mixed> $theme_dark_background
@@ -44,6 +45,7 @@ use Override;
     'description_ar',
     'description_en',
     'image',
+    'favicon',
     'logo',
     'location_ar',
     'location_en',
