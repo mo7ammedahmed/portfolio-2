@@ -547,3 +547,19 @@ test('site icons larger than 512 KB are rejected', function () {
         ])
         ->assertSessionHasErrors('favicon');
 });
+
+test('the dashboard stays left-to-right even after a visitor picks Arabic on the public site', function () {
+    $user = User::factory()->create();
+    Profile::factory()->for($user)->create(['is_visible' => true]);
+
+    $this->actingAs($user)
+        ->withUnencryptedCookie('portfolio_locale', 'ar')
+        ->get(route('portfolio.profile.edit'))
+        ->assertOk()
+        ->assertSee('<html lang="en" dir="ltr"', false);
+
+    $this->withUnencryptedCookie('portfolio_locale', 'ar')
+        ->get('/')
+        ->assertOk()
+        ->assertSee('<html lang="ar" dir="rtl"', false);
+});
