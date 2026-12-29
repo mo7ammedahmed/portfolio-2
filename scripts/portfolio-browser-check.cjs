@@ -12,7 +12,7 @@ const output = 'storage/app/portfolio-qa';
 fs.mkdirSync(output, { recursive: true });
 
 (async () => {
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL });
     const results = [];
 
     try {
@@ -25,13 +25,13 @@ fs.mkdirSync(output, { recursive: true });
                     const errors = [];
                     page.on('pageerror', error => errors.push(error.message));
                     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 180000 });
-                    await page.locator('.portfolio-project-plate').first().waitFor({ timeout: 60000 });
-                    assert.equal(await page.locator('.portfolio-project-plate').count(), 6);
+                    await page.locator('.work-hall-project').first().waitFor({ timeout: 60000 });
+                    assert.equal(await page.locator('.work-hall-project').count(), 6);
                     assert.equal(await page.locator('html').getAttribute('dir'), locale === 'ar' ? 'rtl' : 'ltr');
                     assert.equal(await page.locator('html').evaluate(el => el.classList.contains('dark')), theme === 'dark');
 
-                    for (const img of await page.locator('.portfolio-project-plate img').all()) {
-                        await img.scrollIntoViewIfNeeded();
+                    for (const img of await page.locator('.work-hall-project img').all()) {
+                        await img.evaluate(el => el.scrollIntoView({ block: 'center' }));
                         await page.waitForFunction(el => el.complete && el.naturalWidth > 0, await img.elementHandle());
                         await img.evaluate(el => el.decode());
                     }
@@ -96,7 +96,7 @@ fs.mkdirSync(output, { recursive: true });
         const restrictedErrors = [];
         restrictedPage.on('pageerror', error => restrictedErrors.push(error.message));
         await restrictedPage.goto(base, { waitUntil: 'domcontentloaded' });
-        await restrictedPage.locator('.portfolio-project-plate').first().waitFor();
+        await restrictedPage.locator('.work-hall-project').first().waitFor();
         assert.equal(await restrictedPage.locator('html').evaluate(el => el.classList.contains('dark')), true);
         await restrictedPage.goto(`${base}/login`, { waitUntil: 'domcontentloaded' });
         await restrictedPage.locator('input[type=email]').waitFor();

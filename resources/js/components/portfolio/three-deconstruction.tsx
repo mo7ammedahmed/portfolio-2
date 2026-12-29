@@ -346,6 +346,13 @@ export function ThreeDeconstruction({
         const heroPosition = new Vector3();
 
         const renderFrame = (time: number) => {
+            // Nobody sees this while the works hall covers the page.
+            if (document.documentElement.hasAttribute('data-hall-covers')) {
+                frameId = window.requestAnimationFrame(renderFrame);
+
+                return;
+            }
+
             const delta = Math.min((time - previousTime) / 1000, 0.05);
             previousTime = time;
             elapsed += delta;

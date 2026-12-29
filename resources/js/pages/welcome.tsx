@@ -18,15 +18,13 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { MarketingIntegrations } from '@/components/portfolio/marketing-integrations';
-import { ProjectImage } from '@/components/portfolio/project-details';
-import { ProjectQuickView } from '@/components/portfolio/project-quick-view';
 import { PublicAnimation } from '@/components/portfolio/public-animation';
 import { PortfolioSeo } from '@/components/portfolio/seo';
 import { ShaderFlow } from '@/components/portfolio/shader-flow';
+import { WorkHall } from '@/components/portfolio/work-hall';
 import { useAppearance } from '@/hooks/use-appearance';
 import { glassStyle } from '@/lib/glass-appearance';
 import { navigationStyle } from '@/lib/navigation-appearance';
-import { projectRepositories } from '@/lib/project-repositories';
 import { resolveSkillIconUrl } from '@/lib/skill-icons';
 import { dashboard, login } from '@/routes';
 import { store as storeContactMessage } from '@/routes/contact';
@@ -154,8 +152,8 @@ const copy = {
             'A selection of web platforms, product systems, and focused digital experiences.',
         workHeadingLead: 'My',
         workHeadingAccent: 'Work',
-        workSwipe: 'Swipe through projects',
-        workProgress: 'Go to project',
+        workHint:
+            'Scroll to walk the hall. Click a screen to open the project.',
         workCtaTitle: 'Want to see your product here?',
         workCtaBody:
             'Let’s turn the next idea into a focused, dependable release.',
@@ -222,8 +220,7 @@ const copy = {
             'مجموعة من منصات الويب، وأنظمة المنتجات، والتجارب الرقمية المركزة.',
         workHeadingLead: 'من',
         workHeadingAccent: 'أعمالي',
-        workSwipe: 'اسحب لاستعراض المشاريع',
-        workProgress: 'انتقل إلى المشروع',
+        workHint: 'مرّر لتمشي في الممر، واضغط على أي شاشة لفتح المشروع.',
         workCtaTitle: 'هل تريد أن يكون منتجك هنا؟',
         workCtaBody: 'لنحوّل الفكرة القادمة إلى منتج واضح وموثوق.',
         skillsEyebrow: 'التقنيات',
@@ -289,9 +286,7 @@ export default function Welcome({
     const [activeSection, setActiveSection] = useState<
         'home' | 'work' | 'skills' | 'about' | 'contact'
     >('home');
-    const [activeWorkCard, setActiveWorkCard] = useState(0);
     const portfolioRef = useRef<HTMLDivElement | null>(null);
-    const workStripRef = useRef<HTMLDivElement | null>(null);
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const { auth } = usePage().props;
     const rtl = locale === 'ar';
@@ -333,10 +328,8 @@ export default function Welcome({
                     );
                 }
             },
-            {
-                rootMargin: '-20% 0px -55%',
-                threshold: [0, 0.2, 0.5],
-            },
+            // One line across the window, so a very long section counts too.
+            { rootMargin: '-44% 0px -55%' },
         );
 
         sections.forEach((section) => observer.observe(section));
@@ -435,46 +428,6 @@ export default function Welcome({
                 }
 
                 const context = gsapClient.context(() => {
-                    const workSection = document.querySelector<HTMLElement>(
-                        '.portfolio-work-pin',
-                    );
-                    const workTrack = document.querySelector<HTMLElement>(
-                        '.portfolio-work-track',
-                    );
-
-                    if (workSection && workTrack) {
-                        const responsiveMotion = gsapClient.matchMedia();
-
-                        responsiveMotion.add('(min-width: 769px)', () => {
-                            const distance = () =>
-                                Math.max(
-                                    workTrack.scrollWidth - window.innerWidth,
-                                    0,
-                                );
-                            const scrollDuration = () =>
-                                Math.max(
-                                    distance() * 2.4,
-                                    window.innerHeight * 2.6,
-                                );
-
-                            gsapClient.to(workTrack, {
-                                x: () => (rtl ? distance() : -distance()),
-                                ease: 'none',
-                                scrollTrigger: {
-                                    id: 'portfolio-work',
-                                    trigger: workSection,
-                                    start: 'top top',
-                                    end: () => `+=${scrollDuration()}`,
-                                    scrub: 1.25,
-                                    pin: true,
-                                    pinSpacing: true,
-                                    anticipatePin: 1,
-                                    invalidateOnRefresh: true,
-                                },
-                            });
-                        });
-                    }
-
                     const careerTimeline = gsapClient.timeline({
                         scrollTrigger: {
                             id: 'portfolio-career',
@@ -525,7 +478,7 @@ export default function Welcome({
             cancelled = true;
             revertAnimations?.();
         };
-    }, [experiences.length, projects.length, rtl]);
+    }, [experiences.length]);
 
     if (!profile) {
         return <PortfolioSetup authenticated={Boolean(auth.user)} />;
@@ -557,59 +510,6 @@ export default function Welcome({
         .map((skill) => pick(skill, 'name'))
         .filter(Boolean);
     const skillRows = createSkillRows(skills);
-    const workCardCount = projects.length + 1;
-    const updateMobileWorkProgress = () => {
-        const strip = workStripRef.current;
-
-        if (!strip || window.innerWidth > 768) {
-            return;
-        }
-
-        const stripRect = strip.getBoundingClientRect();
-        const stripCenter = stripRect.left + stripRect.width / 2;
-        const cards = Array.from(
-            strip.querySelectorAll<HTMLElement>('[data-work-card]'),
-        );
-        let nearestIndex = 0;
-        let nearestDistance = Number.POSITIVE_INFINITY;
-
-        cards.forEach((card, index) => {
-            const cardRect = card.getBoundingClientRect();
-            const cardCenter = cardRect.left + cardRect.width / 2;
-            const distance = Math.abs(cardCenter - stripCenter);
-
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearestIndex = index;
-            }
-        });
-
-        setActiveWorkCard(nearestIndex);
-    };
-    const scrollToWorkCard = (index: number) => {
-        const strip = workStripRef.current;
-        const card =
-            strip?.querySelectorAll<HTMLElement>('[data-work-card]')[index];
-
-        if (!strip || !card) {
-            return;
-        }
-
-        const reducedMotion = window.matchMedia(
-            '(prefers-reduced-motion: reduce)',
-        ).matches;
-        const stripRect = strip.getBoundingClientRect();
-        const cardRect = card.getBoundingClientRect();
-        const horizontalDelta =
-            cardRect.left +
-            cardRect.width / 2 -
-            (stripRect.left + stripRect.width / 2);
-
-        strip.scrollTo({
-            left: strip.scrollLeft + horizontalDelta,
-            behavior: reducedMotion ? 'auto' : 'smooth',
-        });
-    };
     // Get solid colors for palette fields (handle gradients)
     const getSolidBg = isDark
         ? profile.theme_dark_background
@@ -1063,101 +963,30 @@ export default function Welcome({
                         </div>
                     </section>
 
-                    <section
-                        id="work"
-                        className="portfolio-work-pin relative flex min-h-svh scroll-mt-24 flex-col overflow-hidden border-b border-[var(--portfolio-border)] pt-24 sm:pt-28"
-                    >
-                        <div
-                            data-kinetic
-                            className="portfolio-kinetic-section mx-auto w-full max-w-[1240px] px-5 pb-8 sm:px-10"
-                        >
-                            <p className="font-mono text-[10px] tracking-[0.18em] text-[var(--portfolio-muted)] uppercase">
-                                {text.workAct}
-                            </p>
-                            <h2 className="portfolio-reference-heading mt-7">
-                                {text.workHeadingLead}{' '}
-                                <span>{text.workHeadingAccent}</span>
-                            </h2>
-                        </div>
-
-                        <div className="portfolio-work-mobile-controls">
-                            <p>{text.workSwipe}</p>
-                            <div
-                                className="portfolio-work-dots"
-                                role="group"
-                                aria-label={text.workSwipe}
-                            >
-                                {Array.from(
-                                    { length: workCardCount },
-                                    (_, index) => (
-                                        <button
-                                            key={index}
-                                            type="button"
-                                            aria-label={`${text.workProgress} ${index + 1}`}
-                                            aria-current={
-                                                activeWorkCard === index
-                                                    ? 'true'
-                                                    : undefined
-                                            }
-                                            onClick={() =>
-                                                scrollToWorkCard(index)
-                                            }
-                                        />
-                                    ),
-                                )}
-                            </div>
-                            <span dir="ltr">
-                                {String(activeWorkCard + 1).padStart(2, '0')} /{' '}
-                                {String(workCardCount).padStart(2, '0')}
-                            </span>
-                        </div>
-                        <div
-                            ref={workStripRef}
-                            className="portfolio-work-strip flex min-h-0 flex-1 overflow-hidden border-y border-[var(--portfolio-border)]"
-                            aria-label={text.workEyebrow}
-                            onScroll={updateMobileWorkProgress}
-                        >
-                            <div className="portfolio-work-track flex h-full">
-                                {projects.map((project, index) => (
-                                    <ProjectCard
-                                        key={project.id}
-                                        project={project}
-                                        index={index}
-                                        locale={locale}
-                                        labels={{
-                                            live: text.live,
-                                            source: text.source,
-                                        }}
-                                        accentSolid={accentSolid}
-                                    />
-                                ))}
-                                <article
-                                    data-work-card
-                                    className="portfolio-work-card portfolio-work-cta flex shrink-0 flex-col items-center justify-center border-r border-[var(--portfolio-border)] px-8 text-center"
-                                >
-                                    <span className="font-mono text-[10px] tracking-[0.18em] text-[var(--portfolio-muted)] uppercase">
-                                        {String(projects.length + 1).padStart(
-                                            2,
-                                            '0',
-                                        )}{' '}
-                                        / Next
-                                    </span>
-                                    <h3 className="mt-6 max-w-[11ch] text-4xl leading-[0.95] font-medium tracking-[-0.055em] sm:text-5xl">
-                                        {text.workCtaTitle}
-                                    </h3>
-                                    <p className="mt-5 max-w-sm text-sm leading-7 text-[var(--portfolio-muted)]">
-                                        {text.workCtaBody}
-                                    </p>
-                                    <a
-                                        href={`mailto:${profile.email}`}
-                                        className="portfolio-impact-button mt-8 bg-[var(--portfolio-foreground)] px-6 py-3 text-sm font-semibold text-[var(--portfolio-background)]"
-                                    >
-                                        {text.contact}
-                                    </a>
-                                </article>
-                            </div>
-                        </div>
-                    </section>
+                    <WorkHall
+                        projects={projects}
+                        profile={profile}
+                        locale={locale}
+                        hint={text.workHint}
+                        heading={
+                            <>
+                                <p className="font-mono text-xs text-[var(--portfolio-muted)]">
+                                    {text.workAct}
+                                </p>
+                                <h2 className="portfolio-reference-heading mt-5">
+                                    {text.workHeadingLead}{' '}
+                                    <span>{text.workHeadingAccent}</span>
+                                </h2>
+                            </>
+                        }
+                        door={
+                            <>
+                                <h3>{text.workCtaTitle}</h3>
+                                <p>{text.workCtaBody}</p>
+                                <a href="#contact">{text.contact}</a>
+                            </>
+                        }
+                    />
 
                     <section
                         id="contact"
@@ -1461,160 +1290,6 @@ export default function Welcome({
     );
 }
 
-function ProjectCard({
-    project,
-    index,
-    locale,
-    labels,
-    accentSolid,
-}: {
-    project: PortfolioProject;
-    index: number;
-    locale: 'en' | 'ar';
-    labels: { live: string; source: string };
-    accentSolid: string;
-}) {
-    const pick = (field: string): string => {
-        const values = project as unknown as Record<string, unknown>;
-
-        return String(values[`${field}_${locale}`] ?? '');
-    };
-    const title = pick('name');
-    const category = project.category
-        ? String(project.category[`name_${locale}`] ?? '')
-        : '';
-    const mediaLast = index % 2 === 1;
-
-    return (
-        <article
-            data-kinetic
-            data-work-card
-            className="portfolio-work-card portfolio-project-plate group relative flex shrink-0 snap-center flex-col border-r border-[var(--portfolio-border)] bg-[var(--portfolio-background)]/82 p-5 backdrop-blur-sm sm:p-7"
-            style={
-                {
-                    '--card-index': index,
-                } as CSSProperties
-            }
-        >
-            <div className="flex items-start justify-between gap-6 border-b border-[var(--portfolio-border)] pb-6">
-                <span className="text-[clamp(3.25rem,6vw,5.75rem)] leading-none font-medium tracking-[-0.08em]">
-                    {String(index + 1).padStart(2, '0')}
-                </span>
-                <div className="max-w-[16rem] text-right rtl:text-left">
-                    <h3 className="text-xl leading-tight font-medium tracking-[-0.04em] sm:text-2xl">
-                        {title}
-                    </h3>
-                    {category && (
-                        <p className="mt-2 font-mono text-[10px] tracking-[0.14em] text-[var(--portfolio-muted)] uppercase">
-                            {category}
-                        </p>
-                    )}
-                </div>
-            </div>
-
-            <div
-                className={`portfolio-work-media relative my-7 aspect-[4/3] overflow-hidden border border-[var(--portfolio-border)] bg-[var(--portfolio-surface)] ${
-                    mediaLast ? 'order-last mt-auto mb-0' : ''
-                }`}
-            >
-                {project.image_url ? (
-                    <ProjectImage
-                        src={project.image_url}
-                        alt={title}
-                        className="size-full object-cover"
-                    />
-                ) : (
-                    <ProjectArtwork
-                        index={index}
-                        title={title}
-                        accent={accentSolid}
-                    />
-                )}
-            </div>
-
-            <div className="portfolio-work-copy flex flex-1 flex-col">
-                <div>
-                    <p className="text-sm leading-7 text-[var(--portfolio-muted)]">
-                        {pick('description')}
-                    </p>
-                </div>
-                <p className="mt-4 text-sm text-[var(--portfolio-muted)]">
-                    {pick('role')}
-                </p>
-                <p className="mt-2 text-xs text-[var(--portfolio-muted)]">
-                    {project.status === 'completed'
-                        ? locale === 'ar'
-                            ? 'مكتمل'
-                            : 'Completed'
-                        : locale === 'ar'
-                          ? 'قيد التطوير'
-                          : 'In development'}
-                </p>
-                <ProjectQuickView project={project} locale={locale} />
-                <div className="mt-7 border-t border-[var(--portfolio-border)] pt-5">
-                    <p className="font-mono text-[9px] tracking-[0.16em] text-[var(--portfolio-muted)] uppercase">
-                        Stack / tools
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                        {project.skills.map((skill) => (
-                            <span
-                                key={`${project.id}-${skill.name_en}`}
-                                className="text-xs font-medium"
-                            >
-                                {String(skill[`name_${locale}`] ?? '')}
-                            </span>
-                        ))}
-                    </div>
-                </div>
-                {(project.url || projectRepositories(project).length > 0) && (
-                    <div className="mt-auto flex flex-wrap gap-4 pt-7">
-                        {project.url && (
-                            <ExternalLink
-                                href={project.url}
-                                label={labels.live}
-                            />
-                        )}
-                        {projectRepositories(project).map((repository) => (
-                            <ExternalLink
-                                key={repository.url}
-                                href={repository.url}
-                                label={repository.label}
-                            />
-                        ))}
-                    </div>
-                )}
-            </div>
-        </article>
-    );
-}
-
-function ProjectArtwork({
-    index,
-    title,
-    accent,
-}: {
-    index: number;
-    title: string;
-    accent: string;
-}) {
-    return (
-        <div className="portfolio-dot-grid relative size-full">
-            <div className="absolute inset-[12%] rounded-[1.25rem] border border-[var(--portfolio-border)]" />
-            <div
-                className="absolute top-[18%] right-[12%] bottom-[22%] left-[24%] rotate-[-8deg] rounded-[1.25rem] border transition-transform duration-700 group-hover:rotate-0"
-                style={{ borderColor: accent }}
-            />
-            <div className="absolute inset-[30%] rotate-12 rounded-xl border border-[var(--portfolio-border)]" />
-            <span className="absolute bottom-5 left-6 text-6xl leading-none font-medium tracking-[-0.08em]">
-                {String(index + 1).padStart(2, '0')}
-            </span>
-            <span className="absolute top-5 right-6 max-w-[12rem] text-right text-[10px] leading-4 tracking-[0.14em] text-[var(--portfolio-muted)] uppercase">
-                {title}
-            </span>
-        </div>
-    );
-}
-
 function DeconstructedPortrait({
     src,
     alt,
@@ -1725,20 +1400,6 @@ function MonogramPortrait({
             </span>
             <Code2 className="absolute right-7 bottom-7 size-5 text-[var(--portfolio-muted)]" />
         </div>
-    );
-}
-
-function ExternalLink({ href, label }: { href: string; label: string }) {
-    return (
-        <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="group inline-flex items-center gap-1.5 text-xs font-semibold"
-        >
-            {label}
-            <ArrowUpRight className="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-        </a>
     );
 }
 

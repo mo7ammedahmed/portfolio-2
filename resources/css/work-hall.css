@@ -1,0 +1,267 @@
+/* The works section: a hall that stays dark in both themes. */
+.work-hall {
+    --hall-dark: #0b0908;
+    --hall-light: #fff8ec;
+    --hall-ink: #1d140c;
+    --hall-lamp: #ffb867;
+    --portfolio-background: var(--hall-dark);
+    --portfolio-foreground: #f6f1ea;
+    --portfolio-muted: #c0b7ad;
+    --portfolio-accent: var(--hall-lamp);
+
+    position: relative;
+    background: var(--hall-dark);
+    color: var(--portfolio-foreground);
+}
+
+.work-hall-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+}
+
+.work-hall-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 500ms ease-out;
+}
+
+.work-hall[data-live] .work-hall-stage canvas {
+    opacity: 1;
+}
+
+/* The canvas under the text takes the clicks, except on the text itself. */
+.work-hall-stops {
+    position: relative;
+    pointer-events: none;
+}
+
+.work-hall[data-walk] .work-hall-stops {
+    margin-top: -100svh;
+}
+
+.work-hall-stops :is(a, button, p, h2, h3) {
+    pointer-events: auto;
+}
+
+.work-hall :focus-visible {
+    outline: 3px solid var(--hall-lamp);
+    outline-offset: 4px;
+}
+
+:root[data-hall-behind] .portfolio-primary-nav {
+    --nav-muted: #d6cdc3 !important;
+    --nav-text: #f6f1ea !important;
+}
+
+/* Entrance */
+.work-hall-entrance {
+    padding: 7rem 1.25rem 2rem;
+    text-align: center;
+}
+
+.work-hall-hint {
+    margin-top: 1.25rem;
+    color: var(--portfolio-muted);
+}
+
+/* One project: text on one side, its screen on the other */
+.work-hall-project {
+    display: grid;
+    gap: 2rem;
+    width: min(88rem, 100%);
+    margin-inline: auto;
+    padding: 2rem 1.25rem;
+}
+
+.work-hall-text {
+    display: grid;
+    gap: 0.75rem;
+    align-content: center;
+    justify-items: start;
+}
+
+.work-hall-text h3 {
+    font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.5rem);
+    font-weight: 500;
+    line-height: 1.35;
+    text-wrap: balance;
+}
+
+.work-hall-text h3 a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--hall-lamp);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+}
+
+.work-hall-text > p {
+    line-height: 1.75;
+}
+
+.work-hall-text > .work-hall-quiet {
+    color: var(--portfolio-muted);
+    font-size: 0.875rem;
+}
+
+.work-hall-text button,
+.work-hall-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+}
+
+.work-hall-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+}
+
+.work-hall-links a {
+    text-decoration: underline;
+    text-decoration-color: var(--hall-lamp);
+    text-underline-offset: 0.35em;
+}
+
+.work-hall-links a:hover {
+    text-decoration-color: currentColor;
+}
+
+.work-hall-picture {
+    order: -1;
+    align-self: center;
+}
+
+.work-hall-picture > * {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1.44;
+    object-fit: cover;
+    object-position: top;
+}
+
+/* The door */
+.work-hall-door {
+    display: grid;
+    place-items: center;
+    padding: 2rem 1.25rem;
+}
+
+.work-hall-door > div {
+    display: grid;
+    gap: 1rem;
+    justify-items: center;
+    width: min(23rem, 100%);
+    padding: 2rem 1rem;
+    background: var(--hall-light);
+    color: var(--hall-ink);
+    text-align: center;
+}
+
+.work-hall-door h3 {
+    font-size: clamp(1.6rem, 1.3rem + 1vw, 2.125rem);
+    font-weight: 500;
+    line-height: 1.35;
+    text-wrap: balance;
+}
+
+.work-hall-door a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 3rem;
+    padding-inline: 1.75rem;
+    background: var(--hall-ink);
+    color: var(--hall-light);
+    font-weight: 600;
+}
+
+/* Walking: each stop fills the window, and text shows only where it is read. */
+.work-hall[data-walk] :is(.work-hall-entrance, .work-hall-door) {
+    min-height: 100svh;
+}
+
+.work-hall[data-walk] .work-hall-project {
+    min-height: 100svh;
+    align-content: end;
+}
+
+/* The door itself is the light behind these words. */
+.work-hall[data-live] .work-hall-door > div {
+    background: none;
+}
+
+.work-hall[data-live] .work-hall-picture {
+    visibility: hidden;
+}
+
+.work-hall[data-live]
+    :is(.work-hall-entrance, .work-hall-text, .work-hall-door > div) {
+    transition: opacity 220ms ease-out;
+}
+
+.work-hall[data-live]
+    :is(
+        .work-hall-entrance:not([data-here], :focus-within),
+        .work-hall-project:not([data-here]) .work-hall-text:not(:focus-within),
+        .work-hall-door:not([data-here]) > div:not(:focus-within)
+    ) {
+    opacity: 0;
+}
+
+@media (min-width: 900px) {
+    .work-hall-project {
+        grid-template-columns: minmax(0, 31fr) minmax(0, 60fr);
+        gap: 4rem;
+        padding: 6rem 3rem;
+    }
+
+    .work-hall-picture {
+        order: 0;
+    }
+
+    .work-hall-project[data-turned] {
+        grid-template-columns: minmax(0, 60fr) minmax(0, 31fr);
+    }
+
+    .work-hall-project[data-turned] .work-hall-picture {
+        order: -1;
+    }
+
+    .work-hall[data-walk] .work-hall-project {
+        min-height: 85svh;
+        align-content: center;
+    }
+}
+
+@media (min-width: 900px) {
+    /* Keeps the lamps and the next screen from showing through the words. */
+    .work-hall[data-live] .work-hall-text {
+        margin: -5rem;
+        padding: 5rem;
+        background: radial-gradient(
+            closest-side,
+            rgb(11 9 8 / 0.9) 70%,
+            transparent
+        );
+    }
+}
+
+@media (max-width: 899px) {
+    /* The hall shows the screen up here. */
+    .work-hall[data-walk] .work-hall-picture {
+        height: 44svh;
+        overflow: clip;
+    }
+
+    .work-hall[data-live] .work-hall-text {
+        margin-inline: -1.25rem;
+        padding: 1.5rem 1.25rem 0.5rem;
+        background: linear-gradient(transparent, var(--hall-dark) 2rem);
+    }
+}
