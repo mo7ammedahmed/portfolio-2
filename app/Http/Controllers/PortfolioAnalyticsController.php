@@ -203,6 +203,7 @@ class PortfolioAnalyticsController extends Controller
         CarbonInterface $end,
     ): Builder {
         return VisitorSession::query()
+            ->reported()
             ->where('profile_id', $profileId)
             ->whereBetween('started_at', [$start, $end]);
     }
@@ -218,10 +219,9 @@ class PortfolioAnalyticsController extends Controller
         return PageView::query()
             ->whereHas(
                 'visitorSession',
-                fn (Builder $query) => $query->where(
-                    'profile_id',
-                    $profileId,
-                ),
+                fn (Builder $query) => $query
+                    ->whereNotNull('screen_width')
+                    ->where('profile_id', $profileId),
             )
             ->whereBetween('entered_at', [$start, $end]);
     }
@@ -276,11 +276,10 @@ class PortfolioAnalyticsController extends Controller
      */
     private function metric(int|float $current, int|float $previous): array
     {
-        $change = match (true) {
-            $previous == 0 && $current == 0 => null,
-            $previous == 0 => 100.0,
-            default => round((($current - $previous) / $previous) * 100, 1),
-        };
+        // Nothing to compare with is not a rise of 100%.
+        $change = $previous == 0
+            ? null
+            : round((($current - $previous) / $previous) * 100, 1);
 
         return [
             'value' => $current,
@@ -357,6 +356,7 @@ class PortfolioAnalyticsController extends Controller
                 'page_views.visitor_session_id',
             )
             ->where('visitor_sessions.profile_id', $profileId)
+            ->whereNotNull('visitor_sessions.screen_width')
             ->whereBetween('page_views.entered_at', [$start, $end])
             ->selectRaw(
                 'page_views.path, COUNT(*) as views, COUNT(DISTINCT page_views.visitor_session_id) as sessions, COALESCE(AVG(page_views.duration_seconds), 0) as average_duration',

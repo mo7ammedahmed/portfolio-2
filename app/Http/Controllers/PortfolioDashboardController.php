@@ -26,6 +26,7 @@ class PortfolioDashboardController extends Controller
 
         $periodSessions = $profileId
             ? VisitorSession::query()
+                ->reported()
                 ->where('profile_id', $profileId)
                 ->where('started_at', '>=', $periodStart)
                 ->get()
@@ -35,7 +36,9 @@ class PortfolioDashboardController extends Controller
             ? PageView::query()
                 ->whereHas(
                     'visitorSession',
-                    fn ($query) => $query->where('profile_id', $profileId),
+                    fn ($query) => $query
+                        ->whereNotNull('screen_width')
+                        ->where('profile_id', $profileId),
                 )
                 ->where('entered_at', '>=', $periodStart)
                 ->get()
@@ -60,7 +63,7 @@ class PortfolioDashboardController extends Controller
             ];
         });
 
-        $analyticsBase = VisitorSession::query()->when(
+        $analyticsBase = VisitorSession::query()->reported()->when(
             $profileId,
             fn ($query) => $query->where('profile_id', $profileId),
             fn ($query) => $query->whereRaw('1 = 0'),
@@ -70,7 +73,9 @@ class PortfolioDashboardController extends Controller
             ? PageView::query()
                 ->whereHas(
                     'visitorSession',
-                    fn ($query) => $query->where('profile_id', $profileId),
+                    fn ($query) => $query
+                        ->whereNotNull('screen_width')
+                        ->where('profile_id', $profileId),
                 )
                 ->selectRaw('path, COUNT(*) as views, COALESCE(AVG(duration_seconds), 0) as average_duration')
                 ->groupBy('path')

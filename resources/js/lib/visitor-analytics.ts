@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 type AnalyticsEvent = 'start' | 'pageview' | 'heartbeat' | 'end';
 
 const SESSION_KEY = 'portfolio.analytics.session';
-const SESSION_STARTED_KEY = 'portfolio.analytics.started';
+const SECONDS_KEY = 'portfolio.analytics.seconds';
 const heartbeatInterval = 15_000;
 
 const uuid = (): string =>
@@ -17,69 +17,74 @@ const uuid = (): string =>
               ).toString(16),
           );
 
-const shouldTrack = (): boolean =>
-    typeof window !== 'undefined' &&
-    typeof document !== 'undefined' &&
-    window.location.pathname === '/' &&
-    navigator.doNotTrack !== '1' &&
-    !document.documentElement.dataset.analyticsInitialized;
+/** The home page and the case studies; sign-in and studio pages are not traffic. */
+const isPublic = (path: string): boolean =>
+    path === '/' || path.startsWith('/work/');
 
 export function initializeVisitorAnalytics(): void {
-    if (!shouldTrack()) {
+    if (typeof window === 'undefined' || navigator.doNotTrack === '1') {
         return;
     }
-
-    document.documentElement.dataset.analyticsInitialized = 'true';
 
     const csrfToken =
         document
             .querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
             ?.getAttribute('content') ?? '';
     const sessionId = sessionStorage.getItem(SESSION_KEY) ?? uuid();
-    const storedStartedAt = Number(sessionStorage.getItem(SESSION_STARTED_KEY));
-    const sessionStartedAt =
-        Number.isFinite(storedStartedAt) && storedStartedAt > 0
-            ? storedStartedAt
-            : Date.now();
+    const initialUrl = new URL(window.location.href);
+    const referrer =
+        document.referrer &&
+        new URL(document.referrer).origin !== initialUrl.origin
+            ? document.referrer
+            : null;
 
     sessionStorage.setItem(SESSION_KEY, sessionId);
-    sessionStorage.setItem(SESSION_STARTED_KEY, String(sessionStartedAt));
 
-    let pageId = uuid();
-    let pageStartedAt = Date.now();
-    let currentPath = `${window.location.pathname}${window.location.hash}`;
-    const initialUrl = new URL(window.location.href);
+    let page: { id: string; path: string; since: number } | null = null;
+    // Seconds with a public page actually on screen, not in a background tab.
+    let seconds = Number(sessionStorage.getItem(SECONDS_KEY)) || 0;
+    let last = performance.now();
+    let watching = false;
 
-    const payload = (event: AnalyticsEvent) => ({
-        event,
-        session_id: sessionId,
-        page_id: pageId,
-        path: currentPath,
-        title: document.title,
-        referrer:
-            document.referrer &&
-            new URL(document.referrer).origin !== location.origin
-                ? document.referrer
-                : null,
-        duration_seconds: Math.max(
-            0,
-            Math.round((Date.now() - sessionStartedAt) / 1000),
-        ),
-        page_duration_seconds: Math.max(
-            0,
-            Math.round((Date.now() - pageStartedAt) / 1000),
-        ),
-        language: navigator.language,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        screen_width: window.screen.width,
-        screen_height: window.screen.height,
-        utm_source: initialUrl.searchParams.get('utm_source'),
-        utm_medium: initialUrl.searchParams.get('utm_medium'),
-        utm_campaign: initialUrl.searchParams.get('utm_campaign'),
-    });
+    const count = (): void => {
+        const now = performance.now();
+
+        if (watching) {
+            seconds += (now - last) / 1000;
+            sessionStorage.setItem(SECONDS_KEY, String(seconds));
+        }
+
+        last = now;
+        watching = page !== null && document.visibilityState === 'visible';
+    };
 
     const send = (event: AnalyticsEvent, beacon = false): void => {
-        const data = payload(event);
+        count();
+
+        if (!page) {
+            return;
+        }
+
+        const data = {
+            event,
+            session_id: sessionId,
+            page_id: page.id,
+            path: page.path,
+            title: document.title,
+            referrer,
+            duration_seconds: Math.min(Math.round(seconds), 86_400),
+            page_duration_seconds: Math.min(
+                Math.round(seconds - page.since),
+                86_400,
+            ),
+            language: navigator.language,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            screen_width: window.screen.width,
+            screen_height: window.screen.height,
+            utm_source: initialUrl.searchParams.get('utm_source'),
+            utm_medium: initialUrl.searchParams.get('utm_medium'),
+            utm_campaign: initialUrl.searchParams.get('utm_campaign'),
+        };
 
         if (beacon && navigator.sendBeacon) {
             const formData = new FormData();
@@ -109,29 +114,35 @@ export function initializeVisitorAnalytics(): void {
         }).catch(() => undefined);
     };
 
-    send('start');
+    // Inertia also reports the first page and reloads of the same one:
+    // only another address is another view.
+    const enter = (event: AnalyticsEvent): void => {
+        const path = window.location.pathname;
 
-    const heartbeat = window.setInterval(() => {
-        if (document.visibilityState === 'visible') {
-            send('heartbeat');
-        }
-    }, heartbeatInterval);
-
-    const stopListening = router.on('navigate', () => {
-        if (window.location.pathname !== '/') {
+        if (page?.path === path) {
             return;
         }
 
         send('end');
-        pageId = uuid();
-        pageStartedAt = Date.now();
-        currentPath = `${window.location.pathname}${window.location.hash}`;
-        send('pageview');
-    });
+        page = isPublic(path) ? { id: uuid(), path, since: seconds } : null;
+        send(event);
+    };
 
-    window.addEventListener('pagehide', () => {
-        window.clearInterval(heartbeat);
-        stopListening();
-        send('end', true);
+    enter('start');
+    router.on('navigate', () => enter('pageview'));
+
+    window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+            send('heartbeat');
+        }
+    }, heartbeatInterval);
+    // Phones often close a tab without another word, so report on hiding too.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            send('heartbeat', true);
+        } else {
+            count();
+        }
     });
+    window.addEventListener('pagehide', () => send('end', true));
 }

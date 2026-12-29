@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PortfolioLocale;
-use App\Http\Middleware\TrackPageView;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,6 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Read the visitor's address from a proxy on this machine or network, never from a
+        // stranger. The host header stays untrusted: it could forge password reset links.
+        $middleware->trustProxies(
+            at: ['127.0.0.0/8', '::1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'],
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
+        );
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'portfolio_locale']);
 
         $middleware->web(append: [
@@ -26,7 +31,6 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
-            TrackPageView::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

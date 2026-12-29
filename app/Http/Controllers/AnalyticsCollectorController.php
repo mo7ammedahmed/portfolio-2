@@ -14,8 +14,16 @@ use Illuminate\Support\Str;
 
 class AnalyticsCollectorController extends Controller
 {
+    /** CUBOT is a phone, not a bot. */
+    private const string BOTS = '/(?<!cu)bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|preview|curl|wget|python/i';
+
     public function __invoke(CollectAnalyticsRequest $request): JsonResponse
     {
+        // Only the owner and the team can sign in: their own visits are not traffic.
+        if ($request->user() || preg_match(self::BOTS, $request->userAgent() ?: 'bot')) {
+            return response()->json(status: 204);
+        }
+
         $profile = Profile::query()
             ->where('is_visible', true)
             ->oldest()

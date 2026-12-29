@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -66,6 +67,18 @@ class VisitorSession extends Model
     public function pageViews(): HasMany
     {
         return $this->hasMany(PageView::class);
+    }
+
+    /**
+     * Sessions reported by a visitor's browser, which always sends a screen size.
+     * Rows without one come from the old server-side counter: it recorded every
+     * visit a second time, along with sign-in pages and bots.
+     *
+     * @param  Builder<VisitorSession>  $query
+     */
+    public function scopeReported(Builder $query): void
+    {
+        $query->whereNotNull('visitor_sessions.screen_width');
     }
 
     #[Override]

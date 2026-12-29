@@ -39,6 +39,7 @@ class PageViewAnalyticsService
 
         $query = PageView::query()
             ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
+            ->whereHas('visitorSession', fn ($query) => $query->whereNotNull('screen_width'))
             ->whereBetween('created_at', [$fromStart, $toEnd]);
 
         if ($path !== null) {

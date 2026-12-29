@@ -82,6 +82,8 @@ test('the dashboard exposes traffic summaries and recent sessions to the owner',
         'browser' => 'Chrome',
         'platform' => 'Windows',
         'device_type' => 'Desktop',
+        'screen_width' => 1440,
+        'screen_height' => 900,
     ]);
 
     $this->actingAs($user)
@@ -212,30 +214,131 @@ test('the web app manifest uses the saved portfolio theme', function () {
         ]);
 });
 
-test('track page view middleware never stores negative durations', function () {
-    $profile = Profile::factory()->create(['is_visible' => true]);
+test('opening pages records nothing until the browser reports the visit', function () {
+    Profile::factory()->create();
 
-    $userAgent = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/126.0';
-    $ip = '127.0.0.1';
-    $visitorHash = hash_hmac('sha256', $ip.'|'.$userAgent, (string) config('app.key'));
+    $this->get(route('home'))->assertOk();
+    $this->get(route('login'))->assertOk();
+    $this->get(route('pwa.manifest'))->assertOk();
+    $this->get(route('password.reset', ['token' => 'secret-token']))->assertOk();
 
-    VisitorSession::query()->create([
+    expect(VisitorSession::query()->count())->toBe(0)
+        ->and(PageView::query()->count())->toBe(0);
+});
+
+test('signed in users are not counted as visitors', function () {
+    $user = User::factory()->create();
+    Profile::factory()->for($user)->create();
+
+    $this->actingAs($user)
+        ->postJson(route('analytics.collect'), analyticsPayload())
+        ->assertNoContent();
+
+    expect(VisitorSession::query()->count())->toBe(0);
+});
+
+test('bots are not counted as visitors', function (string $agent, int $sessions) {
+    Profile::factory()->create();
+
+    $this->withHeader('User-Agent', $agent)
+        ->postJson(route('analytics.collect'), analyticsPayload())
+        ->assertSuccessful();
+
+    expect(VisitorSession::query()->count())->toBe($sessions);
+})->with([
+    'search engine' => ['Mozilla/5.0 (compatible; Googlebot/2.1)', 0],
+    'headless browser' => ['Mozilla/5.0 HeadlessChrome/126.0', 0],
+    'no agent' => ['', 0],
+    'a phone named CUBOT' => ['Mozilla/5.0 (Linux; Android 13; CUBOT P80) Chrome/126.0 Mobile', 1],
+]);
+
+test('only public pages can be recorded', function (string $path, bool $accepted) {
+    Profile::factory()->create();
+
+    $response = $this->postJson(route('analytics.collect'), analyticsPayload(['path' => $path]));
+
+    $accepted ? $response->assertAccepted() : $response->assertJsonValidationErrors('path');
+})->with([
+    ['/', true],
+    ['/work/aether-school-os', true],
+    ['/login', false],
+    ['/reset-password/secret-token', false],
+    ['/dashboard', false],
+]);
+
+test('rows of the old server-side counter are left out of every number', function () {
+    $user = User::factory()->create();
+    $profile = Profile::factory()->for($user)->create();
+    $session = VisitorSession::query()->create([
         'profile_id' => $profile->id,
         'session_uuid' => (string) Str::uuid(),
-        'visitor_hash' => $visitorHash,
-        'started_at' => now()->addHour(),
+        'visitor_hash' => str_repeat('d', 64),
+        'started_at' => now(),
         'last_seen_at' => now(),
-        'landing_page' => '/',
-        'last_page' => '/',
-        'duration_seconds' => 0,
+        'landing_page' => '/login',
         'page_views_count' => 1,
     ]);
+    PageView::query()->create([
+        'visitor_session_id' => $session->id,
+        'page_uuid' => (string) Str::uuid(),
+        'path' => '/login',
+        'entered_at' => now(),
+    ]);
 
-    $this->withHeader('User-Agent', $userAgent)
-        ->get(route('home'))
-        ->assertOk();
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->where('analytics.summary.visitors', 0)
+            ->where('analytics.summary.sessions', 0)
+            ->where('analytics.summary.pageViews', 0)
+            ->where('analytics.daily.13.sessions', 0)
+            ->where('analytics.daily.13.pageViews', 0)
+            ->has('analytics.topPages', 0)
+            ->has('analytics.recentVisitors', 0));
 
-    $session = VisitorSession::query()->where('visitor_hash', $visitorHash)->firstOrFail();
+    $this->get(route('portfolio.analytics'))
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->where('analytics.summary.sessions.value', 0)
+            ->where('analytics.summary.pageViews.value', 0)
+            ->has('analytics.topPages', 0)
+            ->has('analytics.recentSessions', 0));
 
-    expect($session->duration_seconds)->toBeGreaterThanOrEqual(0);
+    expect($this->getJson(route('portfolio.analytics.page-views'))->collect()->sum('count'))->toBe(0);
+});
+
+test('growth is not reported when there is no earlier period', function () {
+    $user = User::factory()->create();
+    Profile::factory()->for($user)->create();
+    $this->postJson(route('analytics.collect'), analyticsPayload())->assertAccepted();
+
+    $this->actingAs($user)
+        ->get(route('portfolio.analytics'))
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->where('analytics.summary.sessions.value', 1)
+            ->where('analytics.summary.sessions.change', null));
+});
+
+test('visitors behind the tunnel are told apart by their own address', function () {
+    Profile::factory()->create();
+
+    foreach (['203.0.113.7' => '1', '203.0.113.8' => '2'] as $address => $digit) {
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->withHeader('X-Forwarded-For', $address)
+            ->postJson(route('analytics.collect'), analyticsPayload([
+                'session_id' => "0198a112-e1ac-7173-a958-7cfa9bd44e5{$digit}",
+                'page_id' => "0198a112-e1ac-7173-a958-7cfa9bd44e6{$digit}",
+            ]))
+            ->assertAccepted();
+    }
+
+    expect(VisitorSession::query()->distinct()->count('visitor_hash'))->toBe(2);
+});
+
+test('forwarded addresses and hosts from strangers are ignored', function () {
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])
+        ->withHeaders(['X-Forwarded-For' => '203.0.113.7', 'X-Forwarded-Host' => 'evil.example'])
+        ->get(route('home'));
+
+    expect(request()->ip())->toBe('198.51.100.9')
+        ->and(request()->getHost())->not->toBe('evil.example');
 });
