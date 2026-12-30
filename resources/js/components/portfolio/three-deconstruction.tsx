@@ -27,6 +27,9 @@ import {
 
 type ThreeDeconstructionProps = {
     accent: string;
+    /** The page's text colours, for the parts without the accent. */
+    foreground: string;
+    muted: string;
     className?: string;
     isDark: boolean;
     scale?: number;
@@ -60,6 +63,8 @@ const easeInOutCubic = (value: number): number =>
  */
 export function ThreeDeconstruction({
     accent,
+    foreground,
+    muted,
     className = '',
     isDark,
     scale = 1,
@@ -108,8 +113,8 @@ export function ThreeDeconstruction({
         scene.add(sculpture);
 
         const accentColor = new Color(accent);
-        const neutralColor = new Color(isDark ? '#f5f4ee' : '#242720');
-        const mutedColor = new Color(isDark ? '#74786f' : '#8e9488');
+        const neutralColor = new Color(foreground);
+        const mutedColor = new Color(muted);
         const partMaterial = new MeshStandardMaterial({
             color: neutralColor,
             roughness: 0.42,
@@ -277,10 +282,7 @@ export function ThreeDeconstruction({
         scene.add(points);
 
         scene.add(new AmbientLight(0xffffff, isDark ? 0.9 : 1.35));
-        const keyLight = new DirectionalLight(
-            isDark ? 0xffffff : 0xdfe6d8,
-            isDark ? 3.2 : 2.4,
-        );
+        const keyLight = new DirectionalLight(0xffffff, isDark ? 3.2 : 2.4);
         keyLight.position.set(-3, 5, 6);
         scene.add(keyLight);
         const accentLight = new PointLight(accentColor, 7, 14, 2);
@@ -601,7 +603,7 @@ export function ThreeDeconstruction({
             renderer.forceContextLoss();
             renderer.domElement.remove();
         };
-    }, [accent, isDark, scale, cycles, pointerEnabled]);
+    }, [accent, foreground, muted, isDark, scale, cycles, pointerEnabled]);
 
     return (
         <div

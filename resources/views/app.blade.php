@@ -69,7 +69,10 @@
 
         $brandInitials = collect(preg_split('/\s+/', trim($portfolioProfile?->name_en ?? config('app.name'))))
             ->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
-        $fallbackIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#17392f"/><text x="32" y="41" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#d9edbd">'.e($brandInitials).'</text></svg>';
+        $iconColor = fn (mixed $color, string $default): string => is_string($color) && preg_match('/^#[0-9a-f]{6}$/i', $color) ? $color : $default;
+        $iconBack = $iconColor($portfolioProfile?->theme_dark_background, '#070707');
+        $iconText = $iconColor($portfolioProfile?->theme_dark_accent, '#d9ff43');
+        $fallbackIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="'.$iconBack.'"/><text x="32" y="41" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="'.$iconText.'">'.e($brandInitials).'</text></svg>';
         $faviconUrl = $portfolioProfile?->favicon
             ? \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'))->url($portfolioProfile->favicon)
             : 'data:image/svg+xml;base64,'.base64_encode($fallbackIcon);

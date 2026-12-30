@@ -102,12 +102,6 @@ export default function Login({ status, canResetPassword }: Props) {
                                 {ar ? 'تسجيل الدخول' : 'Log in'}
                             </Button>
                         </div>
-
-                        <p className="text-center text-sm text-muted-foreground">
-                            {ar
-                                ? 'الدخول متاح لأعضاء الفريق المدعوين فقط.'
-                                : 'Access is available by invitation only.'}
-                        </p>
                     </>
                 )}
             </Form>

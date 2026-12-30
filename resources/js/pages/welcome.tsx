@@ -606,6 +606,8 @@ export default function Welcome({
                     profile={profile}
                     className="pointer-events-none fixed inset-0 size-full"
                     accent={accentSolid}
+                    foreground={palette.foreground}
+                    muted={palette.muted}
                     isDark={isDark}
                 />
 

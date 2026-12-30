@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\Profile;
+use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Middleware;
@@ -56,14 +57,11 @@ class HandleInertiaRequests extends Middleware
             'theme_light_muted',
             'glass_effect_enabled',
         ];
-        $portfolioTheme = $user
-            ? $user->portfolioAccount()
-                ->profile()
-                ->first($themeAttributes)
-                ?->only($themeAttributes)
-            : null;
-
         $profile = Profile::query()->where('is_visible', true)->oldest()->first();
+        // Guests see the colours of the public portfolio, on the login screen for one.
+        $portfolioTheme = ($user ? $user->portfolioAccount()->profile()->first($themeAttributes) : $profile)
+            ?->only($themeAttributes);
+
         $profileImageUrl = $profile?->image
             ? Storage::disk(config('filesystems.default'))->url($profile->image)
             : null;
@@ -76,6 +74,8 @@ class HandleInertiaRequests extends Middleware
             'siteIdentity' => [
                 'name_en' => $profile->name_en ?? config('app.name'),
                 'name_ar' => $profile->name_ar ?? config('app.name'),
+                'role_en' => $profile?->role_en,
+                'role_ar' => $profile?->role_ar,
             ],
             'auth' => [
                 'user' => $user ? [
@@ -93,6 +93,25 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'portfolioTheme' => $portfolioTheme,
+            // The works hall behind the login screen and the pages around it.
+            'hall' => fn (): ?array => $profile && $request->routeIs('login', 'password.*', 'two-factor.login', 'verification.notice', 'invitations.accept')
+                ? [
+                    ...$profile->only(['animation_enabled', 'animation_mobile', 'animation_pointer']),
+                    'works' => $profile->user->projects()
+                        ->where('is_visible', true)
+                        ->orderByDesc('is_featured')
+                        ->orderBy('sort_order')
+                        ->limit(6)
+                        ->get()
+                        ->map(fn (Project $project): array => [
+                            ...$project->only(['name_ar', 'name_en']),
+                            'image_url' => $project->image
+                                ? Storage::disk(config('filesystems.default'))->url($project->image)
+                                : null,
+                        ])
+                        ->all(),
+                ]
+                : null,
             'flash' => [
                 'success' => fn (): ?string => $request->session()->get('success'),
             ],

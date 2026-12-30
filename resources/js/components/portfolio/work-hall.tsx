@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
+import { canWalk } from '@/lib/can-walk';
 import { projectRepositories } from '@/lib/project-repositories';
 import type { PortfolioProfile, PortfolioProject } from '@/types';
 import type { Hall, Stop } from './hall-scene';
@@ -241,27 +242,6 @@ function HallProject({
             </div>
         </article>
     );
-}
-
-let webgl: boolean | undefined;
-
-/** The studio can switch 3D off, for everyone or for phones; some browsers have none. */
-function canWalk(profile: PortfolioProfile) {
-    if (
-        profile.animation_enabled === false ||
-        (profile.animation_mobile === false &&
-            matchMedia('(max-width: 767px)').matches)
-    ) {
-        return false;
-    }
-
-    if (webgl === undefined) {
-        const context = document.createElement('canvas').getContext('webgl2');
-        context?.getExtension('WEBGL_lose_context')?.loseContext();
-        webgl = context !== null;
-    }
-
-    return webgl;
 }
 
 /**

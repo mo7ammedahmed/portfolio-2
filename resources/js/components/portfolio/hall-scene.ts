@@ -5,6 +5,8 @@ export type Stop = 'entrance' | number | 'door';
 
 export type HallOptions = {
     pictures: { src: string | null; name: string }[];
+    /** A photo to hang in the lit door, whose light stays as a frame around it. */
+    portrait?: string | null;
     /** The colours of the page around it, and of the door. */
     colors: { room: string; text: string; lamp: string; door: string };
     /** A bright gallery on light pages, a dark one lit by its door otherwise. */
@@ -13,8 +15,11 @@ export type HallOptions = {
     side: 1 | -1;
     still: boolean;
     pointer: boolean;
-    onEnter: (index: number) => void;
-    onDoor: () => void;
+    /** Moves the hall off centre, as a share of the canvas, when something stands beside it. */
+    aside?: number;
+    /** Without these the hall is only looked at. */
+    onEnter?: (index: number) => void;
+    onDoor?: () => void;
 };
 
 const PICTURE = { width: 4.5, height: 3.125, y: 2.55 };
@@ -236,6 +241,22 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         DOOR.height / 2,
         doorZ,
     );
+    const portrait = keep(
+        new THREE.MeshBasicMaterial({
+            fog: false,
+            transparent: true,
+            opacity: 0,
+        }),
+    );
+    const portraitFace = flat(
+        portrait,
+        DOOR.width - 0.32,
+        DOOR.height - 0.32,
+        0,
+        DOOR.height / 2,
+        doorZ + 0.03,
+    );
+    portraitFace.visible = false;
     const halo = light();
     flat(halo, 19, 19, 0, DOOR.height / 2, doorZ - 0.1);
     flat(halo, 10, 11.5, 0, DOOR.height / 2, doorZ - 0.05);
@@ -383,6 +404,7 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
 
     /** Stacked: picture above the text. Otherwise they stand side by side. */
     const stacked = () => width < 900;
+    const aside = () => (stacked() ? 0 : (options.aside ?? 0));
     const spread = () => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
 
     const pose = (stop: Stop): Pose => {
@@ -410,8 +432,31 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
             return {
                 at: new THREE.Vector3(0, 2.2, stacked() ? 15 : 11.5),
                 look: new THREE.Vector3(0, 2.55, -21),
+                x: aside(),
+                // Beside a form the door is level; stacked, it rises above the form.
+                y: stacked()
+                    ? options.aside
+                        ? -0.08
+                        : 0.14
+                    : options.aside
+                      ? 0
+                      : 0.13,
+            };
+        }
+
+        if (stacked() && options.aside) {
+            // Above a form there is room for the whole door, not for a close look.
+            const middle = DOOR.height / 2;
+
+            return {
+                at: new THREE.Vector3(
+                    0,
+                    middle,
+                    doorZ + DOOR.height / (0.33 * view),
+                ),
+                look: new THREE.Vector3(0, middle, doorZ),
                 x: 0,
-                y: stacked() ? 0.14 : 0.13,
+                y: -0.16,
             };
         }
 
@@ -424,8 +469,8 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
                 doorZ + DOOR.width / (share * view * aspect),
             ),
             look: new THREE.Vector3(0, 2.7, doorZ),
-            x: 0,
-            y: 0,
+            x: aside(),
+            y: aside() ? 0.06 : 0,
         };
     };
 
@@ -503,6 +548,11 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         const reading = typeof near === 'number';
         doorPower = ease(doorPower, reading ? 0.12 : 1, 4);
         doorMaterial.color.set(day ? room : '#000').lerp(doorColor, doorPower);
+        portrait.opacity = ease(
+            portrait.opacity,
+            portraitFace.visible ? doorPower : 0,
+            3,
+        );
         shineOn(halo, lamp, doorPower * 0.6);
         shineOn(doorMirror, lamp, doorPower * 0.55);
         shineOn(spill, lamp, doorPower * 0.42);
@@ -552,6 +602,40 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         1440,
         Math.round(innerWidth * Math.min(devicePixelRatio, 2) * 0.95),
     );
+
+    if (options.portrait) {
+        fetchPicture(options.portrait, 1024, stop.signal).then(
+            (texture) => {
+                if (stop.signal.aborted) {
+                    texture.dispose();
+
+                    return;
+                }
+
+                // Fills the frame like object-fit: cover, keeping the top of a tall photo.
+                const { width: w, height: h } = texture.image as ImageBitmap;
+                const fit =
+                    (portraitFace.scale.x / portraitFace.scale.y) * (h / w);
+                // A little closer, which leaves out the dark strip along the photo's top edge.
+                const close = 0.955;
+                texture.repeat.set(
+                    Math.min(fit, 1) * close,
+                    Math.min(1 / fit, 1) * close,
+                );
+                texture.offset.set(
+                    (1 - texture.repeat.x) / 2,
+                    close - texture.repeat.y,
+                );
+                texture.anisotropy = 8;
+                portrait.map = keep(texture);
+                portrait.needsUpdate = true;
+                portraitFace.visible = true;
+                wake();
+            },
+            // Without the photo the door is simply lit.
+            () => {},
+        );
+    }
 
     // Near screens first; each one switches on when its picture is there.
     void (async () => {
@@ -645,9 +729,12 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
             );
         }
 
-        const index = hit(event);
-        hovered = index < 0 ? null : index;
-        canvas.style.cursor = index < 0 ? '' : 'pointer';
+        if (options.onEnter) {
+            const index = hit(event);
+            hovered = index < 0 ? null : index;
+            canvas.style.cursor = index < 0 ? '' : 'pointer';
+        }
+
         wake();
     };
     const leave = () => {
@@ -660,10 +747,12 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         const index = hit(event);
 
         if (index === screens.length) {
-            options.onDoor();
-        } else if (index >= 0 && !leaving) {
+            options.onDoor?.();
+        } else if (index >= 0 && options.onEnter && !leaving) {
+            const { onEnter } = options;
+
             if (still) {
-                options.onEnter(index);
+                onEnter(index);
 
                 return;
             }
@@ -672,7 +761,7 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
             leaving = true;
             wake();
             timer = window.setTimeout(() => {
-                options.onEnter(index);
+                onEnter(index);
                 // If the page never opens, step back again.
                 timer = window.setTimeout(() => {
                     leaving = false;

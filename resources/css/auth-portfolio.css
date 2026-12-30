@@ -1,264 +1,144 @@
+/* The studio's door: the site's 3D hall with a dashboard glass card in front.
+   Colours come from the studio's theme (useDashboardPalette in AuthLayout),
+   glass and light from studio.css. */
 .studio-auth {
-    --background: #f7f7f2;
-    --foreground: #17392f;
-    --primary: #165841;
-    --primary-foreground: #fff;
-    --muted-foreground: #64726a;
-    --muted: #e9eee7;
-    --border: #d5ded4;
-    --input: #c8d3c8;
-    --ring: #247956;
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-    --color-accent: #e1eadc;
-    --color-accent-foreground: #17392f;
-    --color-highlight: #165841;
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     min-height: 100svh;
+    overflow: clip;
+    padding: clamp(20px, 3vw, 44px);
     color: var(--foreground);
-    background: var(--background);
     font-family: 'Instrument Sans', 'IBM Plex Sans Arabic', sans-serif;
 }
-.studio-auth[lang='ar'] {
+.studio-auth[lang='ar'],
+.studio-auth[lang='ar'] .font-editorial {
     font-family: 'IBM Plex Sans Arabic', sans-serif;
 }
 .studio-auth :focus-visible {
-    outline: 2px solid #368266;
-    outline-offset: 4px;
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
 }
-.studio-auth-art {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    min-height: 100svh;
-    overflow: hidden;
-    padding: clamp(28px, 4vw, 64px);
-    color: #eff8e8;
-    background: #102f26;
-}
-.studio-auth-art::before {
-    content: '';
+.studio-auth-hall {
     position: absolute;
     inset: 0;
-    pointer-events: none;
-    background: radial-gradient(ellipse at 75% 42%, #5f8b5555, transparent 55%);
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 0.6s var(--ease-out);
 }
-.studio-auth-brand {
+.studio-auth-hall[data-live] {
+    opacity: 1;
+}
+.studio-auth-top {
     position: relative;
-    z-index: 2;
     display: flex;
     align-items: center;
-    gap: 14px;
-    width: fit-content;
-    font-size: 15px;
+    justify-content: space-between;
+    gap: 12px;
+    white-space: nowrap;
+    pointer-events: none;
 }
-.studio-auth-brand [role='img'] {
-    background: #cbe5a5;
-    color: #17392f;
+.studio-auth-top a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    pointer-events: auto;
+}
+.studio-auth-brand {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
 }
 .studio-auth-brand small {
     display: block;
-    margin-top: 4px;
-    font-size: 9px;
-    letter-spacing: 0.18em;
-    color: #b3c8b9;
+    font-size: 13px;
+    font-weight: 400;
 }
-.studio-auth-sculpture {
-    position: relative;
-    height: clamp(230px, 32vh, 330px);
-    margin: 28px 0;
-    display: grid;
-    place-items: center;
-}
-.studio-auth-sculpture i {
-    position: absolute;
-    width: clamp(190px, 24vw, 330px);
-    aspect-ratio: 1;
-    border: 1px solid #b6d99288;
-    border-radius: 28%;
-    box-shadow: inset 0 0 60px #aed58e0a;
-    transform: rotate(-25deg) skew(8deg);
-}
-.studio-auth-sculpture i:nth-child(2) {
-    transform: rotate(15deg) skew(-12deg);
-    border-color: #d4efb644;
-}
-.studio-auth-sculpture i:nth-child(3) {
-    transform: rotate(55deg) skew(14deg);
-    border-color: #b6d99255;
-}
-.studio-auth-sculpture span {
-    font-size: clamp(110px, 14vw, 190px);
-    color: #c7e4a2;
-    font-weight: 200;
-    line-height: 1;
-    animation: studio-turn 80s linear infinite;
-}
-@keyframes studio-turn {
-    to {
-        transform: rotate(360deg);
-    }
-}
-.studio-auth-statement {
-    position: relative;
-    margin-top: auto;
-}
-.studio-auth-eyebrow {
-    display: flex;
-    align-items: center;
+.studio-auth-top .studio-auth-back {
     gap: 8px;
-    font-size: 10px;
-    letter-spacing: 0.14em;
-    font-weight: 600;
-}
-.studio-auth-statement .studio-auth-eyebrow {
-    color: #bad395;
-}
-.studio-auth-statement h2 {
-    margin: 20px 0;
-    font-size: clamp(38px, 4.2vw, 66px);
-    line-height: 1.03;
-    letter-spacing: -0.055em;
-    font-weight: 500;
-}
-.studio-auth-statement > p:last-child {
-    color: #bbcdbf;
+    padding-inline: 14px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--card) 86%, transparent);
     font-size: 14px;
-    line-height: 1.8;
-    max-width: 36ch;
+    transition: background-color 0.15s;
 }
-.studio-auth-art-footer {
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    margin-top: 48px;
-    padding-top: 20px;
-    border-top: 1px solid #d4efb622;
-    font-size: 9px;
-    letter-spacing: 0.12em;
-    color: #abc1b1;
+.studio-auth-top .studio-auth-back:hover {
+    background: var(--card);
 }
-.studio-auth-panel {
-    display: flex;
-    flex-direction: column;
-    padding: 36px clamp(24px, 4vw, 64px) 24px;
+.studio-auth-card {
+    width: min(100%, 430px);
+    margin-block: auto;
+    margin-inline: auto clamp(0px, 4vw, 90px);
+    padding: 30px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    backdrop-filter: blur(18px) saturate(140%);
+    box-shadow:
+        inset 0 1px 0 var(--glass-edge),
+        var(--glass-shadow),
+        0 40px 80px -30px rgb(0 0 0 / 0.35);
 }
-.studio-auth-top {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 20px;
+/* A form is read and typed in: it leans less than a dashboard tile. */
+.studio-auth-card.studio-tilt {
+    transform: perspective(1100px) rotateX(calc(var(--rx, 0deg) * 0.35))
+        rotateY(calc(var(--ry, 0deg) * 0.35));
 }
-.studio-auth-back {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: #53685a;
-}
-.studio-auth-mobile-brand {
-    display: none;
-}
-.studio-auth-content {
-    width: 100%;
-    max-width: 390px;
-    margin: auto;
-    padding: 55px 0;
+.studio-auth-card.studio-tilt:has(input:focus) {
+    transform: none;
 }
 .studio-auth-heading {
-    margin-bottom: 32px;
-}
-.studio-auth-heading .studio-auth-eyebrow {
-    color: #486e53;
+    margin-bottom: 24px;
 }
 .studio-auth-heading h1 {
-    font-size: clamp(36px, 3.5vw, 52px);
-    line-height: 1.1;
-    letter-spacing: -0.05em;
-    font-weight: 550;
-    margin: 20px 0 12px;
+    font-size: 30px;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    font-weight: 600;
 }
-.studio-auth-heading > p:last-child {
-    color: #68776e;
-    font-size: 14px;
-    line-height: 1.7;
-}
-.studio-auth-content input:not([type='checkbox']) {
-    min-height: 48px;
-    border-radius: 10px;
-    background: #fff9;
-    color: #17392f;
-}
-.studio-auth-content button[data-slot='button'] {
-    min-height: 46px;
-    border-radius: 10px;
-}
-.studio-auth-content button[type='submit'] {
-    box-shadow: 0 6px 16px #1658411a;
-}
-.studio-auth-content [data-slot='label'] {
-    font-size: 12px;
-}
-.studio-auth-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 10px;
-    color: #78877c;
-    border-top: 1px solid #d9e0d4;
-    padding-top: 20px;
-}
-.studio-auth[lang='ar'] :is(h1, h2) {
+.studio-auth[lang='ar'] h1 {
     letter-spacing: 0;
     line-height: 1.4;
 }
-.studio-auth[lang='ar'] .studio-auth-eyebrow {
-    letter-spacing: 0;
+.studio-auth-heading p {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--muted-foreground);
 }
-@media (max-width: 800px) {
+.studio-auth-card input:not([type='checkbox']),
+.studio-auth-card button[data-slot='button'] {
+    min-height: 46px;
+    border-radius: 10px;
+}
+.studio-auth-card input:not([type='checkbox']) {
+    background: color-mix(in srgb, var(--background) 70%, transparent);
+}
+.studio-auth-card button.bg-background {
+    background-color: transparent;
+}
+@media (max-width: 899px) {
     .studio-auth {
-        grid-template-columns: 1fr;
+        padding: 16px;
     }
-    .studio-auth-art {
-        display: none;
+    .studio-auth-hall {
+        height: 400px;
+        mask-image: linear-gradient(#000 55%, transparent);
     }
-    .studio-auth-panel {
-        min-height: 100svh;
-        padding: 24px;
+    .studio-auth-top .studio-auth-back {
+        padding-inline: 11px;
+        font-size: 13px;
     }
-    .studio-auth-top {
-        justify-content: space-between;
-    }
-    .studio-auth-mobile-brand {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        font-size: 12px;
-    }
-    .studio-auth-mobile-brand [role='img'] {
-        background: #17392f;
-        color: #d9edbd;
-    }
-    .studio-auth-content {
-        padding: 48px 0;
-    }
-}
-@media (max-width: 380px) {
-    .studio-auth-top {
-        flex-wrap: wrap;
+    .studio-auth-card {
+        margin: 150px auto auto;
+        padding: 22px 20px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .studio-auth-sculpture span {
-        animation: none;
+    .studio-auth-hall {
+        transition: none;
     }
 }

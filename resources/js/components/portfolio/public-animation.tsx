@@ -12,6 +12,8 @@ export type AnimationSettings = {
 
 type SceneProps = {
     accent: string;
+    foreground: string;
+    muted: string;
     isDark: boolean;
     className?: string;
     scale?: number;

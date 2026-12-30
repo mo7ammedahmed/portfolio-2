@@ -66,7 +66,7 @@ export function PublicLayout({
         ),
         '--portfolio-foreground': profile[`theme_${mode}_foreground`],
         ...glassStyle(profile, dark),
-    } as CSSProperties;
+    };
     const switchLocale = () => {
         document.cookie = `portfolio_locale=${ar ? 'en' : 'ar'}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
         router.reload();
@@ -77,7 +77,7 @@ export function PublicLayout({
             className="folio relative isolate"
             dir={ar ? 'rtl' : 'ltr'}
             lang={locale}
-            style={palette}
+            style={palette as CSSProperties}
             data-glass={profile.glass_effect_enabled ? 'enabled' : 'disabled'}
             data-glass-border={
                 profile.glass_border_enabled === false ? 'disabled' : 'enabled'
@@ -88,6 +88,8 @@ export function PublicLayout({
                 profile={profile}
                 isDark={dark}
                 accent={color(profile[`theme_${mode}_accent`], '#006c55')}
+                foreground={palette['--folio-fg']}
+                muted={palette['--folio-muted']}
             />
             <MarketingIntegrations integrations={trackingIntegrations} />
             <a className="folio-skip" href="#main-content">
