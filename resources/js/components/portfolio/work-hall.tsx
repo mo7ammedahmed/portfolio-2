@@ -9,10 +9,11 @@ import { ProjectQuickView } from './project-quick-view';
 import { localized } from './public-layout';
 import type { Locale } from './public-layout';
 
-/** The projects as lit screens in a dark hall; the door at the end leads to contact. */
+/** The projects as screens in a hall that wears the page's theme; the door at the end leads to contact. */
 export function WorkHall({
     projects,
     profile,
+    day,
     locale,
     heading,
     hint,
@@ -20,6 +21,7 @@ export function WorkHall({
 }: {
     projects: PortfolioProject[];
     profile: PortfolioProfile;
+    day: boolean;
     locale: Locale;
     heading: ReactNode;
     hint: string;
@@ -67,13 +69,15 @@ export function WorkHall({
 
                         const style = getComputedStyle(area);
                         const color = (name: string) =>
-                            style.getPropertyValue(`--hall-${name}`).trim();
+                            style.getPropertyValue(name).trim();
                         const hall = createHall(element, {
                             colors: {
-                                dark: color('dark'),
-                                lamp: color('lamp'),
-                                light: color('light'),
+                                room: color('--portfolio-background'),
+                                text: color('--portfolio-foreground'),
+                                lamp: color('--portfolio-accent'),
+                                door: color('--hall-door'),
                             },
+                            day,
                             pictures: projects.map((project) => ({
                                 src: project.image_url,
                                 name: localized(project, 'name', locale),
@@ -107,9 +111,9 @@ export function WorkHall({
             clean();
             setLive(false);
         };
-    }, [walkable, projects, ar, locale, pointer]);
+    }, [walkable, projects, ar, locale, day, pointer]);
 
-    // The fixed navigation needs light text while this dark section is under it.
+    // A glass menu would let the door shine through its words.
     useEffect(() => {
         const root = document.documentElement;
         const behind = new IntersectionObserver(
@@ -135,8 +139,12 @@ export function WorkHall({
         >
             {walkable && (
                 <div className="work-hall-stage">
-                    {/* A used WebGL canvas cannot start again: new language, new canvas. */}
-                    <canvas key={locale} ref={canvas} aria-hidden="true" />
+                    {/* A used WebGL canvas cannot start again: new language or theme, new canvas. */}
+                    <canvas
+                        key={`${locale}-${day}`}
+                        ref={canvas}
+                        aria-hidden="true"
+                    />
                 </div>
             )}
             <div className="work-hall-stops">

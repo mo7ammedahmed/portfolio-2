@@ -1282,7 +1282,7 @@
         background-color 300ms ease-out,
         border-color 300ms ease-out;
 }
-:root:not([data-hall-behind]) .portfolio-primary-nav[data-day] {
+.portfolio-primary-nav[data-day] {
     --nav-background: var(--nav-day-background) !important;
     --nav-text: var(--nav-day-text) !important;
     --nav-muted: var(--nav-day-muted) !important;

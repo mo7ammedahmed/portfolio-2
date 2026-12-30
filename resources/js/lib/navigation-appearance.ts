@@ -31,7 +31,7 @@ export function navigationStyle(
     } as CSSProperties;
 }
 
-/** On light pages the menu wears the light theme; over the dark hall it takes its own colours back. */
+/** On light pages the menu wears the light theme; its own colours are for the dark one. */
 export function navigationDayStyle(profile: PortfolioProfile): CSSProperties {
     const accent = getSolidColor(profile.theme_light_accent);
 

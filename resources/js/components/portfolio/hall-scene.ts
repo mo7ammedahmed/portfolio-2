@@ -5,8 +5,10 @@ export type Stop = 'entrance' | number | 'door';
 
 export type HallOptions = {
     pictures: { src: string | null; name: string }[];
-    /** The studio's colours: the dark itself, the lamps, and the lit door. */
-    colors: { dark: string; lamp: string; light: string };
+    /** The colours of the page around it, and of the door. */
+    colors: { room: string; text: string; lamp: string; door: string };
+    /** A bright gallery on light pages, a dark one lit by its door otherwise. */
+    day: boolean;
     /** Wall of the first screen as seen by the visitor: 1 right, -1 left. */
     side: 1 | -1;
     still: boolean;
@@ -53,11 +55,11 @@ const softLight = () =>
     });
 
 /** A screen without a picture shows the project's name. */
-const nameplate = (name: string, light: string) =>
+const nameplate = (name: string, back: string, ink: string) =>
     drawn(1024, 711, (pen) => {
-        pen.fillStyle = '#2a211a';
+        pen.fillStyle = back;
         pen.fillRect(0, 0, 1024, 711);
-        pen.fillStyle = light;
+        pen.fillStyle = ink;
         pen.font = '600 64px "IBM Plex Sans Arabic", sans-serif';
         pen.textAlign = 'center';
         pen.textBaseline = 'middle';
@@ -94,11 +96,19 @@ type Pose = {
 };
 
 export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
-    const { dark, light: paper } = options.colors;
-    // A deep accent still has to work as a lamp.
-    const lamp = new THREE.Color(options.colors.lamp);
-    const shade = lamp.getHSL({ h: 0, s: 0, l: 0 });
-    lamp.setHSL(shade.h, shade.s, Math.max(shade.l, 0.4));
+    const { day, colors } = options;
+    const room = new THREE.Color(colors.room);
+    const text = new THREE.Color(colors.text);
+    const doorColor = new THREE.Color(colors.door);
+    const shaded = (amount: number) => room.clone().lerp(text, amount);
+    const lamp = new THREE.Color(colors.lamp);
+
+    if (!day) {
+        // A deep accent still has to work as a lamp in the dark.
+        const { h, s, l } = lamp.getHSL({ h: 0, s: 0, l: 0 });
+        lamp.setHSL(h, s, Math.max(l, 0.4));
+    }
+
     const renderer = new THREE.WebGLRenderer({
         canvas,
         antialias: true,
@@ -106,8 +116,8 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
     });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(dark);
-    scene.fog = new THREE.Fog(dark, 16, 64);
+    scene.background = room;
+    scene.fog = new THREE.Fog(room, 16, 64);
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 140);
 
     const trash: { dispose(): void }[] = [renderer];
@@ -117,17 +127,40 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         return item;
     };
     const glow = keep(softLight());
-    /** Light that adds to what is behind it. */
-    const light = (color: THREE.ColorRepresentation) =>
+    /** In the dark, light adds to what is behind it; by day it is a tint or a shadow. */
+    const light = (map: THREE.Texture = glow) =>
         keep(
             new THREE.MeshBasicMaterial({
-                map: glow,
-                color,
-                blending: THREE.AdditiveBlending,
+                ...(day
+                    ? { alphaMap: map }
+                    : { map, blending: THREE.AdditiveBlending }),
+                // In the dark the floor is painted over the light that lies on it.
+                transparent: day,
                 depthWrite: false,
                 fog: false,
             }),
         );
+    const shineOn = (
+        material: THREE.MeshBasicMaterial,
+        color: THREE.Color,
+        power: number,
+    ) => {
+        material.color.copy(color);
+
+        if (day) {
+            material.opacity = power * 0.55;
+        } else {
+            material.color.multiplyScalar(power);
+        }
+    };
+    /** A picture goes out into the black, or fades into its frame by day. */
+    const lit = (material: THREE.MeshBasicMaterial, power: number) => {
+        if (day) {
+            material.opacity = power;
+        } else {
+            material.color.setScalar(power);
+        }
+    };
     const plane = keep(new THREE.PlaneGeometry(1, 1));
     const cube = keep(new THREE.BoxGeometry(1, 1, 1));
     const flat = (
@@ -152,8 +185,10 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
     const doorZ = lastZ - 16;
     const farBack = 22;
 
-    // The building: dark walls that only the door lights.
-    const stone = keep(new THREE.MeshLambertMaterial({ color: '#2e2620' }));
+    // The building: by day its walls are the page, in the dark only the door lights them.
+    const stone = keep(
+        new THREE.MeshLambertMaterial({ color: day ? room : shaded(0.025) }),
+    );
     const length = farBack - doorZ;
     const middle = (farBack + doorZ) / 2;
 
@@ -192,9 +227,7 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
     scene.add(lamps);
 
     // The door, its light on the hall, and a floor polished enough to mirror it.
-    const doorMaterial = keep(
-        new THREE.MeshBasicMaterial({ color: paper, fog: false }),
-    );
+    const doorMaterial = keep(new THREE.MeshBasicMaterial({ fog: false }));
     const door = flat(
         doorMaterial,
         DOOR.width,
@@ -203,42 +236,43 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         DOOR.height / 2,
         doorZ,
     );
-    const halo = light(lamp);
+    const halo = light();
     flat(halo, 19, 19, 0, DOOR.height / 2, doorZ - 0.1);
     flat(halo, 10, 11.5, 0, DOOR.height / 2, doorZ - 0.05);
-    const spill = light(lamp);
+    const spill = light();
     const pool = flat(spill, 9, 34, 0, 0.015, doorZ);
     pool.rotation.x = -Math.PI / 2;
     const beam = new THREE.PointLight(lamp, 30, 0, 0.9);
     beam.position.set(0, 3.2, doorZ + 2);
-    scene.add(beam, new THREE.HemisphereLight('#6b625c', '#000', 0.35));
+    scene.add(
+        beam,
+        day
+            ? new THREE.HemisphereLight('#fff', room, Math.PI)
+            : new THREE.HemisphereLight(text, '#000', 0.05),
+    );
 
     const below = new THREE.Group();
     below.scale.y = -1;
     scene.add(below);
-    // Drawn over the dark floor, or the door would turn grey in it.
-    const doorMirror = keep(
-        new THREE.MeshBasicMaterial({
-            transparent: true,
-            map: keep(
-                drawn(4, 128, (pen) => {
-                    const fade = pen.createLinearGradient(0, 128, 0, 0);
-                    fade.addColorStop(0, '#fff');
-                    fade.addColorStop(1, '#333');
-                    pen.fillStyle = fade;
-                    pen.fillRect(0, 0, 4, 128);
-                }),
-            ),
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            fog: false,
-        }),
+    // Drawn over the floor, or the door would turn grey in it.
+    const doorMirror = light(
+        keep(
+            drawn(4, 128, (pen) => {
+                const fade = pen.createLinearGradient(0, 128, 0, 0);
+                fade.addColorStop(0, '#fff');
+                fade.addColorStop(1, '#333');
+                pen.fillStyle = fade;
+                pen.fillRect(0, 0, 4, 128);
+            }),
+        ),
     );
+    doorMirror.transparent = true;
     flat(doorMirror, DOOR.width, DOOR.height, 0, DOOR.height / 2, doorZ, below);
+    const ground = day ? shaded(0.12) : room;
     const floor = flat(
         keep(
             new THREE.MeshBasicMaterial({
-                color: '#070505',
+                color: ground,
                 transparent: true,
                 opacity: 0.84,
                 depthWrite: false,
@@ -253,7 +287,9 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
     floor.rotation.x = -Math.PI / 2;
     floor.renderOrder = -1;
 
-    const casing = keep(new THREE.MeshLambertMaterial({ color: '#2b2622' }));
+    const casing = keep(
+        new THREE.MeshLambertMaterial({ color: shaded(day ? 0.3 : 0.02) }),
+    );
     const screens = options.pictures.map((_, index) => {
         const side = (index % 2 ? -1 : 1) * options.side;
         const z = -index * STEP;
@@ -284,11 +320,11 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         }
 
         const picture = keep(
-            new THREE.MeshBasicMaterial({ color: '#000', fog: false }),
+            new THREE.MeshBasicMaterial({ transparent: day, fog: false }),
         );
-        const mirror = keep(new THREE.MeshBasicMaterial({ color: '#000' }));
-        const around = light('#000');
-        const under = light('#000');
+        const mirror = keep(new THREE.MeshBasicMaterial({ transparent: day }));
+        const around = light();
+        const under = light();
         const face = flat(
             picture,
             PICTURE.width,
@@ -298,7 +334,16 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
             0,
             holder,
         );
-        flat(mirror, PICTURE.width, PICTURE.height, 0, 0, 0, mirrored);
+        // Under the floor, so the floor is painted over it.
+        flat(
+            mirror,
+            PICTURE.width,
+            PICTURE.height,
+            0,
+            0,
+            0,
+            mirrored,
+        ).renderOrder = -2;
         flat(around, 9.5, 8, 0, 0, -0.4, holder);
         const shine = flat(
             under,
@@ -457,28 +502,27 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         const near = stops[Math.round(position)];
         const reading = typeof near === 'number';
         doorPower = ease(doorPower, reading ? 0.12 : 1, 4);
-        doorMaterial.color.set(paper).multiplyScalar(doorPower);
-        halo.color.set(lamp).multiplyScalar(doorPower * 0.6);
-        doorMirror.color.set(lamp).multiplyScalar(doorPower * 0.55);
-        spill.color.set(lamp).multiplyScalar(doorPower * 0.42);
-        beam.intensity = 4 + doorPower * 9;
+        doorMaterial.color.set(day ? room : '#000').lerp(doorColor, doorPower);
+        shineOn(halo, lamp, doorPower * 0.6);
+        shineOn(doorMirror, lamp, doorPower * 0.55);
+        shineOn(spill, lamp, doorPower * 0.42);
+        beam.intensity = (4 + doorPower * 9) * (day ? 0.2 : 1);
 
         screens.forEach((screen, index) => {
-            const bright = index === hovered ? 1 : 0.86;
+            const bright = index === hovered ? 1 : day ? 0.95 : 0.86;
             const aim = !screen.ready
                 ? 0
                 : !reading || index === near || index === entering
                   ? bright
-                  : 0.05;
+                  : day
+                    ? 0.15
+                    : 0.05;
             screen.power = ease(screen.power, aim, 4);
-            screen.picture.color.setScalar(screen.power);
-            screen.mirror.color.setScalar(screen.power);
-            screen.around.color
-                .copy(screen.tint)
-                .multiplyScalar(screen.power * 0.3);
-            screen.under.color
-                .copy(screen.tint)
-                .multiplyScalar(screen.power * 0.34);
+            lit(screen.picture, screen.power);
+            lit(screen.mirror, screen.power);
+            const cast = day ? text : screen.tint;
+            shineOn(screen.around, cast, screen.power * 0.3);
+            shineOn(screen.under, cast, screen.power * 0.34);
         });
         paint();
 
@@ -519,7 +563,15 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
                     ? fetchPicture(src, detail, stop.signal)
                     : Promise.reject(new Error('No picture'))
             ).catch(() =>
-                stop.signal.aborted ? null : nameplate(name, paper),
+                stop.signal.aborted
+                    ? null
+                    : day
+                      ? nameplate(name, colors.door, colors.room)
+                      : nameplate(
+                            name,
+                            `#${shaded(0.02).getHexString()}`,
+                            colors.door,
+                        ),
             );
 
             if (!texture || stop.signal.aborted) {
@@ -551,7 +603,7 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
                         upsideDown ? 25 : 0,
                     );
                     fade.addColorStop(0, 'transparent');
-                    fade.addColorStop(1, '#000');
+                    fade.addColorStop(1, `#${ground.getHexString()}`);
                     pen.fillStyle = fade;
                     pen.fillRect(0, 0, 36, 25);
                 }),

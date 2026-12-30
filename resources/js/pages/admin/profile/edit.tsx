@@ -452,7 +452,7 @@ export default function EditProfile({
 
                 <FormSection
                     title="شريط التنقل / Navigation bar"
-                    description="ألوان الشريط في الوضع الداكن وفوق ممر الأعمال، مع معاينة مباشرة وخيار المظهر الزجاجي. في الوضع الفاتح يأخذ الشريط ألوان الثيم الفاتح تلقائيًا."
+                    description="ألوان الشريط في الوضع الداكن، مع معاينة مباشرة وخيار المظهر الزجاجي. في الوضع الفاتح يأخذ الشريط ألوان الثيم الفاتح تلقائيًا."
                 >
                     <div className="sm:col-span-2">
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

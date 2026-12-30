@@ -1,12 +1,7 @@
-/* The works section: a hall that stays dark in both themes. Its --hall-* colours come from the studio. */
+/* The works section wears the page's theme; the door's two colours come with it. */
 .work-hall {
-    --portfolio-background: var(--hall-dark);
-    --portfolio-foreground: var(--hall-text);
-    --portfolio-muted: var(--hall-muted);
-    --portfolio-accent: var(--hall-lamp);
-
     position: relative;
-    background: var(--hall-dark);
+    background: var(--portfolio-background);
     color: var(--portfolio-foreground);
 }
 
@@ -44,49 +39,13 @@
 }
 
 .work-hall :focus-visible {
-    outline: 3px solid var(--hall-lamp);
+    outline: 3px solid var(--portfolio-accent);
     outline-offset: 4px;
 }
 
 /* The lit door would shine through a glass menu and hide its words. */
 :root[data-hall-behind] .portfolio-primary-nav {
     --nav-opacity: 94% !important;
-}
-
-:root[data-hall-behind] .portfolio-studio-link {
-    --portfolio-background: var(--hall-dark);
-    --portfolio-surface: var(--hall-dark);
-    color: var(--hall-text);
-    border-color: color-mix(in srgb, var(--hall-text) 20%, transparent);
-}
-
-/* From a light page the lights go down before the hall, and come back after it. */
-:root:not(.dark) .work-hall {
-    margin-block: 50svh;
-}
-
-:root:not(.dark) .work-hall::before,
-:root:not(.dark) .work-hall::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    height: 50svh;
-    background: linear-gradient(
-        transparent,
-        color-mix(in srgb, var(--hall-lamp) 30%, transparent) 30%,
-        color-mix(in srgb, var(--hall-lamp) 22%, var(--hall-dark)) 72%,
-        var(--hall-dark)
-    );
-    pointer-events: none;
-}
-
-:root:not(.dark) .work-hall::before {
-    bottom: 100%;
-}
-
-:root:not(.dark) .work-hall::after {
-    top: 100%;
-    transform: scaleY(-1);
 }
 
 /* Entrance */
@@ -125,7 +84,7 @@
 
 .work-hall-text h3 a:hover {
     text-decoration: underline;
-    text-decoration-color: var(--hall-lamp);
+    text-decoration-color: var(--portfolio-accent);
     text-decoration-thickness: 2px;
     text-underline-offset: 0.3em;
 }
@@ -157,7 +116,7 @@
 
 .work-hall-links a {
     text-decoration: underline;
-    text-decoration-color: var(--hall-lamp);
+    text-decoration-color: var(--portfolio-accent);
     text-underline-offset: 0.35em;
 }
 
@@ -191,8 +150,8 @@
     justify-items: center;
     width: min(23rem, 100%);
     padding: 2rem 1rem;
-    background: var(--hall-light);
-    color: var(--hall-ink);
+    background: var(--hall-door);
+    color: var(--hall-door-text);
     text-align: center;
 }
 
@@ -208,8 +167,8 @@
     align-items: center;
     min-height: 3rem;
     padding-inline: 1.75rem;
-    background: var(--hall-ink);
-    color: var(--hall-light);
+    background: var(--hall-door-text);
+    color: var(--hall-door);
     font-weight: 600;
 }
 
@@ -278,7 +237,7 @@
         padding: 5rem;
         background: radial-gradient(
             closest-side,
-            color-mix(in srgb, var(--hall-dark) 90%, transparent) 70%,
+            color-mix(in srgb, var(--portfolio-background) 90%, transparent) 70%,
             transparent
         );
     }
@@ -294,6 +253,9 @@
     .work-hall[data-live] .work-hall-text {
         margin-inline: -1.25rem;
         padding: 1.5rem 1.25rem 0.5rem;
-        background: linear-gradient(transparent, var(--hall-dark) 2rem);
+        background: linear-gradient(
+            transparent,
+            var(--portfolio-background) 2rem
+        );
     }
 }

@@ -23,6 +23,7 @@ import { PortfolioSeo } from '@/components/portfolio/seo';
 import { ShaderFlow } from '@/components/portfolio/shader-flow';
 import { WorkHall } from '@/components/portfolio/work-hall';
 import { useAppearance } from '@/hooks/use-appearance';
+import { contrastingText } from '@/hooks/use-dashboard-palette';
 import { glassStyle } from '@/lib/glass-appearance';
 import {
     navigationDayStyle,
@@ -576,13 +577,13 @@ export default function Welcome({
                     '--portfolio-muted': palette.muted,
                     '--portfolio-border': palette.border,
                     '--portfolio-accent': accentSolid,
-                    // The hall is dark in both themes, so it always wears the dark one.
-                    '--hall-dark': getSolidColor(profile.theme_dark_background),
-                    '--hall-text': profile.theme_dark_foreground,
-                    '--hall-muted': profile.theme_dark_muted,
-                    '--hall-lamp': getSolidColor(profile.theme_dark_accent),
-                    '--hall-light': getSolidColor(profile.theme_light_surface),
-                    '--hall-ink': profile.theme_light_foreground,
+                    // At the end of the hall: a lit door in the dark, an accent one by day.
+                    '--hall-door': isDark
+                        ? getSolidColor(profile.theme_light_surface)
+                        : accentSolid,
+                    '--hall-door-text': isDark
+                        ? profile.theme_light_foreground
+                        : contrastingText(accentSolid),
                     ...glassStyle(profile, isDark),
                 } as CSSProperties
             }
@@ -677,7 +678,7 @@ export default function Welcome({
 
                 <Link
                     href={auth.user ? dashboard() : login()}
-                    className="portfolio-studio-link fixed top-6 right-6 z-50 hidden items-center gap-2 rounded-full border border-[var(--portfolio-border)] bg-[var(--portfolio-background)]/85 px-4 py-2 text-xs font-semibold shadow-sm backdrop-blur-md transition-colors hover:bg-[var(--portfolio-surface)] lg:flex"
+                    className="fixed top-6 right-6 z-50 hidden items-center gap-2 rounded-full border border-[var(--portfolio-border)] bg-[var(--portfolio-background)]/85 px-4 py-2 text-xs font-semibold shadow-sm backdrop-blur-md transition-colors hover:bg-[var(--portfolio-surface)] lg:flex"
                 >
                     <Code2 className="size-3.5" />
                     {text.studio}
@@ -980,6 +981,7 @@ export default function Welcome({
                     <WorkHall
                         projects={projects}
                         profile={profile}
+                        day={!isDark}
                         locale={locale}
                         hint={text.workHint}
                         heading={
