@@ -563,3 +563,25 @@ test('the dashboard stays left-to-right even after a visitor picks Arabic on the
         ->assertOk()
         ->assertSee('<html lang="ar" dir="rtl"', false);
 });
+
+test('the warm palette replaces the old colours but keeps the owner\'s own', function () {
+    $profile = Profile::factory()->create([
+        'theme_light_accent' => '#006c55',
+        'theme_light_background' => '#123456',
+        'nav_active_background' => '#006c55',
+    ]);
+    $migration = require database_path('migrations/2026_12_30_000001_warm_up_profile_palette.php');
+
+    $migration->up();
+
+    expect($profile->refresh())
+        ->theme_light_accent->toBe('#a85412')
+        ->nav_active_background->toBe('#ffb867')
+        ->theme_light_background->toBe('#123456');
+
+    $migration->down();
+
+    expect($profile->refresh())
+        ->theme_light_accent->toBe('#006c55')
+        ->theme_light_background->toBe('#123456');
+});

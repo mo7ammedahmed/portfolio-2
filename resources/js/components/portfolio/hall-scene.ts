@@ -5,6 +5,8 @@ export type Stop = 'entrance' | number | 'door';
 
 export type HallOptions = {
     pictures: { src: string | null; name: string }[];
+    /** The studio's colours: the dark itself, the lamps, and the lit door. */
+    colors: { dark: string; lamp: string; light: string };
     /** Wall of the first screen as seen by the visitor: 1 right, -1 left. */
     side: 1 | -1;
     still: boolean;
@@ -12,11 +14,6 @@ export type HallOptions = {
     onEnter: (index: number) => void;
     onDoor: () => void;
 };
-
-const HALL = '#0b0908';
-const LAMP = '#ffb867';
-/** The same value as --hall-light in work-hall.css, so the card on the door has no edge. */
-const LIGHT = '#fff8ec';
 
 const PICTURE = { width: 4.5, height: 3.125, y: 2.55 };
 const DOOR = { width: 4.6, height: 5.6 };
@@ -56,11 +53,11 @@ const softLight = () =>
     });
 
 /** A screen without a picture shows the project's name. */
-const nameplate = (name: string) =>
+const nameplate = (name: string, light: string) =>
     drawn(1024, 711, (pen) => {
         pen.fillStyle = '#2a211a';
         pen.fillRect(0, 0, 1024, 711);
-        pen.fillStyle = LIGHT;
+        pen.fillStyle = light;
         pen.font = '600 64px "IBM Plex Sans Arabic", sans-serif';
         pen.textAlign = 'center';
         pen.textBaseline = 'middle';
@@ -97,6 +94,11 @@ type Pose = {
 };
 
 export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
+    const { dark, light: paper } = options.colors;
+    // A deep accent still has to work as a lamp.
+    const lamp = new THREE.Color(options.colors.lamp);
+    const shade = lamp.getHSL({ h: 0, s: 0, l: 0 });
+    lamp.setHSL(shade.h, shade.s, Math.max(shade.l, 0.4));
     const renderer = new THREE.WebGLRenderer({
         canvas,
         antialias: true,
@@ -104,8 +106,8 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
     });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(HALL);
-    scene.fog = new THREE.Fog(HALL, 16, 64);
+    scene.background = new THREE.Color(dark);
+    scene.fog = new THREE.Fog(dark, 16, 64);
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 140);
 
     const trash: { dispose(): void }[] = [renderer];
@@ -172,7 +174,7 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
     flat(stone, WALL * 2, CEILING, 0, CEILING / 2, doorZ - 0.3);
 
     const steps = Math.floor(length / STEP);
-    const lampMaterial = keep(new THREE.MeshBasicMaterial({ color: LAMP }));
+    const lampMaterial = keep(new THREE.MeshBasicMaterial({ color: lamp }));
     const lamps = new THREE.InstancedMesh(cube, lampMaterial, steps * 2);
     trash.push(lamps);
     const place = new THREE.Matrix4();
@@ -191,7 +193,7 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
 
     // The door, its light on the hall, and a floor polished enough to mirror it.
     const doorMaterial = keep(
-        new THREE.MeshBasicMaterial({ color: LIGHT, fog: false }),
+        new THREE.MeshBasicMaterial({ color: paper, fog: false }),
     );
     const door = flat(
         doorMaterial,
@@ -201,13 +203,13 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         DOOR.height / 2,
         doorZ,
     );
-    const halo = light(LAMP);
+    const halo = light(lamp);
     flat(halo, 19, 19, 0, DOOR.height / 2, doorZ - 0.1);
     flat(halo, 10, 11.5, 0, DOOR.height / 2, doorZ - 0.05);
-    const spill = light(LAMP);
+    const spill = light(lamp);
     const pool = flat(spill, 9, 34, 0, 0.015, doorZ);
     pool.rotation.x = -Math.PI / 2;
-    const beam = new THREE.PointLight(LAMP, 30, 0, 0.9);
+    const beam = new THREE.PointLight(lamp, 30, 0, 0.9);
     beam.position.set(0, 3.2, doorZ + 2);
     scene.add(beam, new THREE.HemisphereLight('#6b625c', '#000', 0.35));
 
@@ -455,10 +457,10 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
         const near = stops[Math.round(position)];
         const reading = typeof near === 'number';
         doorPower = ease(doorPower, reading ? 0.12 : 1, 4);
-        doorMaterial.color.set(LIGHT).multiplyScalar(doorPower);
-        halo.color.set(LAMP).multiplyScalar(doorPower * 0.6);
-        doorMirror.color.set(LAMP).multiplyScalar(doorPower * 0.55);
-        spill.color.set(LAMP).multiplyScalar(doorPower * 0.42);
+        doorMaterial.color.set(paper).multiplyScalar(doorPower);
+        halo.color.set(lamp).multiplyScalar(doorPower * 0.6);
+        doorMirror.color.set(lamp).multiplyScalar(doorPower * 0.55);
+        spill.color.set(lamp).multiplyScalar(doorPower * 0.42);
         beam.intensity = 4 + doorPower * 9;
 
         screens.forEach((screen, index) => {
@@ -516,7 +518,9 @@ export function createHall(canvas: HTMLCanvasElement, options: HallOptions) {
                 src
                     ? fetchPicture(src, detail, stop.signal)
                     : Promise.reject(new Error('No picture'))
-            ).catch(() => (stop.signal.aborted ? null : nameplate(name)));
+            ).catch(() =>
+                stop.signal.aborted ? null : nameplate(name, paper),
+            );
 
             if (!texture || stop.signal.aborted) {
                 texture?.dispose();

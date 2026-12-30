@@ -1,12 +1,8 @@
-/* The works section: a hall that stays dark in both themes. */
+/* The works section: a hall that stays dark in both themes. Its --hall-* colours come from the studio. */
 .work-hall {
-    --hall-dark: #0b0908;
-    --hall-light: #fff8ec;
-    --hall-ink: #1d140c;
-    --hall-lamp: #ffb867;
     --portfolio-background: var(--hall-dark);
-    --portfolio-foreground: #f6f1ea;
-    --portfolio-muted: #c0b7ad;
+    --portfolio-foreground: var(--hall-text);
+    --portfolio-muted: var(--hall-muted);
     --portfolio-accent: var(--hall-lamp);
 
     position: relative;
@@ -52,9 +48,45 @@
     outline-offset: 4px;
 }
 
+/* The lit door would shine through a glass menu and hide its words. */
 :root[data-hall-behind] .portfolio-primary-nav {
-    --nav-muted: #d6cdc3 !important;
-    --nav-text: #f6f1ea !important;
+    --nav-opacity: 94% !important;
+}
+
+:root[data-hall-behind] .portfolio-studio-link {
+    --portfolio-background: var(--hall-dark);
+    --portfolio-surface: var(--hall-dark);
+    color: var(--hall-text);
+    border-color: color-mix(in srgb, var(--hall-text) 20%, transparent);
+}
+
+/* From a light page the lights go down before the hall, and come back after it. */
+:root:not(.dark) .work-hall {
+    margin-block: 50svh;
+}
+
+:root:not(.dark) .work-hall::before,
+:root:not(.dark) .work-hall::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 50svh;
+    background: linear-gradient(
+        transparent,
+        color-mix(in srgb, var(--hall-lamp) 30%, transparent) 30%,
+        color-mix(in srgb, var(--hall-lamp) 22%, var(--hall-dark)) 72%,
+        var(--hall-dark)
+    );
+    pointer-events: none;
+}
+
+:root:not(.dark) .work-hall::before {
+    bottom: 100%;
+}
+
+:root:not(.dark) .work-hall::after {
+    top: 100%;
+    transform: scaleY(-1);
 }
 
 /* Entrance */
@@ -246,7 +278,7 @@
         padding: 5rem;
         background: radial-gradient(
             closest-side,
-            rgb(11 9 8 / 0.9) 70%,
+            color-mix(in srgb, var(--hall-dark) 90%, transparent) 70%,
             transparent
         );
     }

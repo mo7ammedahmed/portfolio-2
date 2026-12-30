@@ -24,7 +24,10 @@ import { ShaderFlow } from '@/components/portfolio/shader-flow';
 import { WorkHall } from '@/components/portfolio/work-hall';
 import { useAppearance } from '@/hooks/use-appearance';
 import { glassStyle } from '@/lib/glass-appearance';
-import { navigationStyle } from '@/lib/navigation-appearance';
+import {
+    navigationDayStyle,
+    navigationStyle,
+} from '@/lib/navigation-appearance';
 import { resolveSkillIconUrl } from '@/lib/skill-icons';
 import { dashboard, login } from '@/routes';
 import { store as storeContactMessage } from '@/routes/contact';
@@ -564,7 +567,7 @@ export default function Welcome({
             data-glass-border={
                 profile.glass_border_enabled === false ? 'disabled' : 'enabled'
             }
-            className="min-h-screen bg-[var(--portfolio-background)] p-0 font-sans antialiased transition-colors duration-500 md:p-2"
+            className="min-h-screen bg-[var(--portfolio-background)] font-sans antialiased transition-colors duration-500"
             style={
                 {
                     '--portfolio-background': palette.background,
@@ -573,6 +576,13 @@ export default function Welcome({
                     '--portfolio-muted': palette.muted,
                     '--portfolio-border': palette.border,
                     '--portfolio-accent': accentSolid,
+                    // The hall is dark in both themes, so it always wears the dark one.
+                    '--hall-dark': getSolidColor(profile.theme_dark_background),
+                    '--hall-text': profile.theme_dark_foreground,
+                    '--hall-muted': profile.theme_dark_muted,
+                    '--hall-lamp': getSolidColor(profile.theme_dark_accent),
+                    '--hall-light': getSolidColor(profile.theme_light_surface),
+                    '--hall-ink': profile.theme_light_foreground,
                     ...glassStyle(profile, isDark),
                 } as CSSProperties
             }
@@ -590,10 +600,10 @@ export default function Welcome({
                 Skip to content
             </a>
 
-            <div className="relative min-h-screen overflow-x-clip bg-[var(--portfolio-background)] text-[var(--portfolio-foreground)] transition-colors duration-500 md:rounded-[2rem]">
+            <div className="relative min-h-screen overflow-x-clip bg-[var(--portfolio-background)] text-[var(--portfolio-foreground)] transition-colors duration-500">
                 <PublicAnimation
                     profile={profile}
-                    className="pointer-events-none fixed inset-0 size-full md:inset-2 md:h-[calc(100%-1rem)] md:w-[calc(100%-1rem)] md:rounded-[2rem]"
+                    className="pointer-events-none fixed inset-0 size-full"
                     accent={accentSolid}
                     isDark={isDark}
                 />
@@ -604,7 +614,11 @@ export default function Welcome({
                         data-nav-glass={
                             profile.nav_glass_enabled ? 'enabled' : 'disabled'
                         }
-                        style={navigationStyle(profile)}
+                        data-day={isDark ? undefined : ''}
+                        style={{
+                            ...navigationStyle(profile),
+                            ...navigationDayStyle(profile),
+                        }}
                         className="portfolio-primary-nav flex items-center rounded-full border p-1.5 shadow-2xl shadow-black/25"
                     >
                         {[
@@ -663,7 +677,7 @@ export default function Welcome({
 
                 <Link
                     href={auth.user ? dashboard() : login()}
-                    className="fixed top-6 right-6 z-50 hidden items-center gap-2 rounded-full border border-[var(--portfolio-border)] bg-[var(--portfolio-background)]/85 px-4 py-2 text-xs font-semibold shadow-sm backdrop-blur-md transition-colors hover:bg-[var(--portfolio-surface)] lg:flex"
+                    className="portfolio-studio-link fixed top-6 right-6 z-50 hidden items-center gap-2 rounded-full border border-[var(--portfolio-border)] bg-[var(--portfolio-background)]/85 px-4 py-2 text-xs font-semibold shadow-sm backdrop-blur-md transition-colors hover:bg-[var(--portfolio-surface)] lg:flex"
                 >
                     <Code2 className="size-3.5" />
                     {text.studio}

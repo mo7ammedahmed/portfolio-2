@@ -43,7 +43,7 @@ const solidProperties: Record<PaletteColorKey, string> = {
     theme_light_muted: '--dashboard-light-muted-solid',
 };
 
-function contrastingText(hex: string): string {
+export function contrastingText(hex: string): string {
     const darkText = '#090a09';
     const lightText = '#ffffff';
 

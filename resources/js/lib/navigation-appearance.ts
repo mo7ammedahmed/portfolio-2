@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
+import { contrastingText } from '@/hooks/use-dashboard-palette';
 import type { PortfolioProfile } from '@/types';
+import { getSolidColor } from './color-utils';
 
 export type NavigationAppearance = Pick<
     PortfolioProfile,
@@ -26,5 +28,18 @@ export function navigationStyle(
         '--nav-border': profile.nav_border ?? '#383838',
         '--nav-opacity': `${(profile.nav_opacity ?? 0.72) * 100}%`,
         '--nav-blur': `${profile.nav_blur ?? 20}px`,
+    } as CSSProperties;
+}
+
+/** On light pages the menu wears the light theme; over the dark hall it takes its own colours back. */
+export function navigationDayStyle(profile: PortfolioProfile): CSSProperties {
+    const accent = getSolidColor(profile.theme_light_accent);
+
+    return {
+        '--nav-day-background': getSolidColor(profile.theme_light_surface),
+        '--nav-day-text': profile.theme_light_foreground,
+        '--nav-day-muted': profile.theme_light_muted,
+        '--nav-day-active-background': accent,
+        '--nav-day-active-text': contrastingText(accent),
     } as CSSProperties;
 }

@@ -65,7 +65,15 @@ export function WorkHall({
                             return;
                         }
 
+                        const style = getComputedStyle(area);
+                        const color = (name: string) =>
+                            style.getPropertyValue(`--hall-${name}`).trim();
                         const hall = createHall(element, {
+                            colors: {
+                                dark: color('dark'),
+                                lamp: color('lamp'),
+                                light: color('light'),
+                            },
                             pictures: projects.map((project) => ({
                                 src: project.image_url,
                                 name: localized(project, 'name', locale),

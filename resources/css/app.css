@@ -1278,6 +1278,21 @@
     background: var(--nav-background);
     color: var(--nav-text);
     border-color: var(--nav-border);
+    transition:
+        background-color 300ms ease-out,
+        border-color 300ms ease-out;
+}
+:root:not([data-hall-behind]) .portfolio-primary-nav[data-day] {
+    --nav-background: var(--nav-day-background) !important;
+    --nav-text: var(--nav-day-text) !important;
+    --nav-muted: var(--nav-day-muted) !important;
+    --nav-active-background: var(--nav-day-active-background) !important;
+    --nav-active-text: var(--nav-day-active-text) !important;
+    --nav-border: color-mix(
+        in srgb,
+        var(--nav-day-text) 14%,
+        transparent
+    ) !important;
 }
 .portfolio-primary-nav :is(a, button) {
     color: var(--nav-muted);
