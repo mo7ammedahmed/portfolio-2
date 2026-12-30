@@ -148,7 +148,8 @@ return [
         'relying_party_id' => parse_url((string) config('app.url'), PHP_URL_HOST),
         'allowed_origins' => [config('app.url')],
         'user_handle_secret' => env('PASSKEYS_USER_HANDLE_SECRET', config('app.key')),
-        'timeout' => 60000,
+        // Five minutes: scanning a code with a phone often takes longer than one.
+        'timeout' => 300000,
     ],
 
     /*
